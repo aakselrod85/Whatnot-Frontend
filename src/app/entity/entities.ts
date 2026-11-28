@@ -309,6 +309,11 @@ export interface ReconciliationBreakReport {
     wn_name: string; break_id: number; break_name: string; matched_by: 'name' | 'number' | 'none' | 'manual' | 'skipped'
     matched: number; to_fix: number; to_fix_price: number
     to_add?: ReconciliationToAdd[]; extra: ReconciliationExtraEvent[]
+    orders?: ReconciliationOrderRow[] // absent on older runs
+}
+export interface ReconciliationOrderRow {
+    order_id: string; team: string; wn_customer: string; our_customer: string; event_id: number
+    status: 'matched' | 'mismatch' | 'price_mismatch' | 'new' | 'unmatched_break'
 }
 export interface ShowReconciliationReport {
     show: {id: string; title: string}

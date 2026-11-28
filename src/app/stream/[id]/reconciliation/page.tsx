@@ -196,6 +196,32 @@ function ReconciliationPage({params}: {params: {id: string}}) {
                                     </tbody>
                                 </table>
 
+                                {report.breaks.some(b => b.orders) && (
+                                    <>
+                                        <h6>Orders</h6>
+                                        <div className="small text-muted mb-1">
+                                            <span className="badge bg-danger-subtle text-dark">customer differs</span>{' '}
+                                            <span className="badge bg-warning-subtle text-dark">price differs</span>{' '}
+                                            <span className="badge bg-info-subtle text-dark">no event, {run.status === 'applied' ? 'added' : 'will be added'}</span>{' '}
+                                            <span className="badge bg-secondary-subtle text-dark">break not mapped</span>
+                                        </div>
+                                        <table className="table table-bordered table-sm">
+                                            <thead><tr><th>Break</th><th>Team</th><th>Our customer</th><th>WN customer</th><th>WN order id</th></tr></thead>
+                                            <tbody>
+                                                {report.breaks.flatMap((b, i) => (b.orders ?? []).map((o, j) => (
+                                                    <tr key={`${i}-${j}`} className={orderRowClass[o.status] ?? ''} title={o.status.replace('_', ' ')}>
+                                                        <td>{b.break_name || b.wn_name}</td>
+                                                        <td>{o.team}</td>
+                                                        <td>{o.our_customer || '—'}</td>
+                                                        <td>{o.wn_customer}</td>
+                                                        <td><code>{o.order_id}</code></td>
+                                                    </tr>
+                                                )))}
+                                            </tbody>
+                                        </table>
+                                    </>
+                                )}
+
                                 <h6>Giveaways</h6>
                                 <div className="mb-2">{report.giveaways.to_add} {run.status === 'applied' ? 'added' : 'to add'} · {report.giveaways.unplaced.length} unplaced · {report.giveaways.extra.length} extra</div>
                                 {(report.giveaways.items?.length ?? 0) > 0 && (
@@ -253,6 +279,9 @@ function ReconciliationPage({params}: {params: {id: string}}) {
         </main>
     )
 }
+
+// Matched orders stay plain; the other statuses are highlighted.
+const orderRowClass: Record<string, string> = {mismatch: 'table-danger', price_mismatch: 'table-warning', new: 'table-info', unmatched_break: 'table-secondary'}
 
 const formatPrice = (price: number) => `$${price.toFixed(2)}`
 
