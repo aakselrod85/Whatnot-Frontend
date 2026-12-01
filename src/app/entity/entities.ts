@@ -131,6 +131,8 @@ export type StreamStatus = 'planned' | 'live' | 'ended' | 'failed_to_verify' | '
 export interface WNStream {
     id: number
     created_at: number
+    /** When the show runs (started, else scheduled, else created), ms. Sent by the channel stream list. */
+    show_at?: number
     name: string
     is_ended: boolean
     active_break_id: number | null

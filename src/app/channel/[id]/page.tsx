@@ -4,11 +4,11 @@ import {MobAioLink} from "@/app/component/mobAioLink";
 import {StreamStatusBadge} from "@/app/stream/[id]/statusBadges";
 import {getEndpoints, post} from "@/app/lib/backend";
 import React, {useEffect, useState} from "react";
-import moment from "moment/moment";
 import {useRouter} from "next/navigation";
 import {GetStreamsResponse, StreamResponse, WNChannel} from "@/app/entity/entities";
 import {TextInputAction} from "@/app/component/textInputAction";
 import {useChannel} from "@/app/hooks/useChannel";
+import {showLabel} from "@/app/lib/showLabel";
 import {ChannelPropertiesComponent} from "@/app/channel/[id]/channelPropertiesComponent";
 
 const ALLOWED_PAGE_SIZES = [20, 50, 100]
@@ -170,9 +170,7 @@ export default function Page({params}: {params: {id: string}}) {
                                                 <div className="col" onClick={e => {
                                                     router.push(`/stream/${stream.id}`)
                                                 }}>
-                                                    {stream.name}{' '}<StreamStatusBadge status={stream.status}/>
-                                                    <span
-                                                        className='text-secondary'>{` at ${moment(new Date(stream.created_at)).format("YYYY/MM/DD")}`}</span>
+                                                    <span title={stream.name}>{showLabel(stream.show_at ?? stream.created_at)}</span>{' '}<StreamStatusBadge status={stream.status}/>
                                                 </div>
                                                 <div className="col-2">
                                                     {/*<img src="/images/bin_static_sm.png"*/}
