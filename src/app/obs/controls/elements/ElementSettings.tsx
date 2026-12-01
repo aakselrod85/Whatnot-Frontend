@@ -117,9 +117,10 @@ const SETTINGS_PANELS = {
     ),
     results: ({elementKey, element, onPatchElement}) => <ResultsSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement}/>,
     resultsThin: ({elementKey, element, onPatchElement}) => <ThinResultsSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement}/>,
-    cards: ({channelId, elementKey, element, onPatchElement, onFireCue, onEmitCue}) => (
+    cards: ({channelId, activeBreak, elementKey, element, onPatchElement, onFireCue, onEmitCue}) => (
         <CardsSettings
             channelId={channelId}
+            activeBreak={activeBreak}
             elementKey={elementKey}
             element={element}
             onPatchElement={onPatchElement}

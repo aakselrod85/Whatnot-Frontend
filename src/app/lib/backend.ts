@@ -79,6 +79,12 @@ export function getEndpoints()  {
         photo_board:           "/api/photo/board",
         photo_rotate:          "/api/photo/rotate",
 
+        board_hit:             "/api/board/hit",
+        break_hits:            "/api/break/hits",
+        break_build:           "/api/break/build",
+        break_confirm_hits:    "/api/break/confirm_hits",
+        stream_fill_hit_buyers: "/api/stream/fill_hit_buyers",
+
         break_set_series:      "/api/break/set_series",
 
         widget_stashorpass_update:       "/api/widget/series/stashorpass/update",
@@ -138,6 +144,36 @@ async function getEnvVar(): Promise<string> {
 export function isBackendFailure(resp: unknown): boolean {
     if (resp === null || typeof resp !== 'object') return true
     return 'error' in (resp as Record<string, unknown>) && Object.keys(resp as object).length === 1
+}
+
+// Like post(), but keeps the backend's `{data, error}` envelope so the operator-readable `error`
+// text (e.g. the break-switch block message) can reach the UI. Never throws: failures resolve to
+// `{data: undefined, error: <message>}`.
+export async function postChecked<T = any>(endpoint: string, body: {}): Promise<{data: T | undefined, error: string | null}> {
+    try {
+        const host = await getEnvVar()
+        const response = await fetch(getUrl(host, endpoint), {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": getBasicAuth(),
+            },
+            body: JSON.stringify(body),
+        })
+        const text = await response.text()
+        if (text === "") return {data: undefined, error: response.ok ? null : `Request failed (${response.status})`}
+        let json: any
+        try {
+            json = JSON.parse(text)
+        } catch {
+            return {data: undefined, error: `Request failed (${response.status})`}
+        }
+        if (json?.error) return {data: json.data, error: String(json.error)}
+        if (!response.ok) return {data: json?.data, error: `Request failed (${response.status})`}
+        return {data: json?.data, error: null}
+    } catch (e: any) {
+        return {data: undefined, error: String(e?.message ?? e)}
+    }
 }
 
 export async function post(endpoint: string, data: {}) {

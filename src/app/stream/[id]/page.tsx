@@ -2,7 +2,7 @@
 
 import React, {useEffect, useState} from "react";
 import {Teams} from "@/app/common/teams";
-import {getEndpoints, get, post} from "@/app/lib/backend";
+import {getEndpoints, get, post, postChecked} from "@/app/lib/backend";
 import {Event, GetChannelsChannel, GiveawayTypeNone, Series, WhatnotShow, WhatnotShowsResponse, SeriesPreset, WNBreak} from "@/app/entity/entities";
 import {useRouter} from "next/navigation";
 import {sortBreaksById} from "@/app/common/breaks";
@@ -40,6 +40,22 @@ export default function Page({params} : {params: {id: string}}) {
     const [lastRun, setLastRun] = useState<ShowReconciliationListItem | null | undefined>(undefined)
     const [reconciling, setReconciling] = useState<'apply' | 'report' | null>(null)
     const [reconcileError, setReconcileError] = useState<string | null>(null)
+    const [fillingBuyers, setFillingBuyers] = useState(false)
+    const [fillResult, setFillResult] = useState<{filled: number, unresolved: {hit_id: number, description: string, reason: string}[]} | null>(null)
+    const [fillError, setFillError] = useState<string | null>(null)
+
+    async function fillHitBuyers() {
+        setFillingBuyers(true)
+        setFillError(null)
+        const r = await postChecked<{filled: number, unresolved: {hit_id: number, description: string, reason: string}[] | null}>(
+            getEndpoints().stream_fill_hit_buyers, {stream_id: streamId})
+        setFillingBuyers(false)
+        if (r.error || !r.data) {
+            setFillError(r.error ?? 'Failed to fill hit buyers')
+            return
+        }
+        setFillResult({filled: r.data.filled, unresolved: r.data.unresolved ?? []})
+    }
 
     useEffect(() => {
         post(getEndpoints().stream_reconciliation, {stream_id: streamId})
@@ -346,6 +362,24 @@ export default function Page({params} : {params: {id: string}}) {
                             )}
                         </small>
                     </div>
+                    {stream?.status === 'verified' && (
+                        <div>
+                            <button type="button" className="btn btn-sm btn-outline-light" disabled={fillingBuyers} onClick={fillHitBuyers}>
+                                {fillingBuyers ? 'Filling…' : 'Fill hit buyers'}
+                            </button>
+                            {fillError && <small className="text-danger d-block">{fillError}</small>}
+                            {fillResult && (
+                                <small className="d-block">
+                                    Filled: {fillResult.filled}
+                                    {fillResult.unresolved.length > 0 && (
+                                        <ul className="mb-0">
+                                            {fillResult.unresolved.map((u) => <li key={u.hit_id}>{u.description}: {u.reason}</li>)}
+                                        </ul>
+                                    )}
+                                </small>
+                            )}
+                        </div>
+                    )}
                     <button
                         type="button"
                         className="btn btn-primary"

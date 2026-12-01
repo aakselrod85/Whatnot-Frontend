@@ -116,6 +116,39 @@ export interface Photo {
     art_bounds: Bounds | null
     label_bounds: Bounds | null
     label_text: LabelText | null
+    // Build cards (series-to-build-plan.md §8.1); all omitted for old-path photos. For them `id` is
+    // an inventory item id, `series_id` is 0 and `thumbnail` is "".
+    source?: 'build'
+    box_code?: string
+    hit_break_id?: number
+    hit_break_number?: number
+    hit_status?: 'pending' | 'confirmed'
+}
+
+export interface BoardHitRow {
+    id: number
+    description: string
+    team: string
+    url: string
+    status: 'pending' | 'confirmed'
+}
+
+export interface BreakHitsResponse {
+    hits: BoardHitRow[]
+    pending: number
+}
+
+export interface UnresolvedHit {
+    hit_id: number
+    description: string
+    reason: string
+}
+
+export interface ConfirmHitsResponse {
+    success: boolean
+    confirmed: number
+    filled: number
+    unresolved: UnresolvedHit[] | null
 }
 
 export type LabelText = { kind: string; rows: [string, string][] }

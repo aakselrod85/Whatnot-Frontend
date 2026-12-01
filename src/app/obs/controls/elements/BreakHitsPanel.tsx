@@ -1,0 +1,109 @@
+'use client'
+
+// "Hits of this break" strip (series-to-build-plan.md §11): the board hits of one break, their
+// pending count and a "Confirm hits" button. Shared by the cards settings panel and the break
+// page's switch-failed message. Refetches on mount, when `refreshKey` changes and on a modest
+// interval; the `error` text of every call is shown verbatim.
+
+import {useCallback, useEffect, useState} from 'react'
+import {getEndpoints, postChecked} from '@/app/lib/backend'
+import type {BreakHitsResponse, ConfirmHitsResponse, UnresolvedHit} from '@/app/entity/entities'
+
+// Hits are almost never changed from MOB AIO during a show, so a slow background poll is enough;
+// marking cards and confirming refresh the list right away.
+const POLL_MS = 60000
+
+export default function BreakHitsPanel({breakId, title = 'Hits of this break', refreshKey = 0, onConfirmed}: {
+    breakId: number
+    title?: string
+    /** Bump to refetch right away (e.g. after hits were added). */
+    refreshKey?: number
+    onConfirmed?: () => void
+}) {
+    const [hits, setHits] = useState<BreakHitsResponse | null>(null)
+    const [loadError, setLoadError] = useState<string | null>(null)
+    const [confirming, setConfirming] = useState(false)
+    const [confirmError, setConfirmError] = useState<string | null>(null)
+    const [unresolved, setUnresolved] = useState<UnresolvedHit[]>([])
+
+    const load = useCallback(async () => {
+        const r = await postChecked<BreakHitsResponse>(getEndpoints().break_hits, {break_id: breakId})
+        if (r.error || !r.data) {
+            setLoadError(r.error ?? 'Failed to load hits')
+            return
+        }
+        setLoadError(null)
+        setHits(r.data)
+    }, [breakId])
+
+    useEffect(() => {
+        setHits(null)
+        setUnresolved([])
+        setConfirmError(null)
+    }, [breakId])
+
+    useEffect(() => {
+        load()
+        const id = setInterval(load, POLL_MS)
+        return () => clearInterval(id)
+    }, [load, refreshKey])
+
+    async function confirm() {
+        setConfirming(true)
+        setConfirmError(null)
+        const r = await postChecked<ConfirmHitsResponse>(getEndpoints().break_confirm_hits, {break_id: breakId})
+        setConfirming(false)
+        if (r.error) {
+            setConfirmError(r.error)
+        } else {
+            setUnresolved(r.data?.unresolved ?? [])
+            onConfirmed?.()
+        }
+        load()
+    }
+
+    const pending = hits?.pending ?? 0
+
+    return (
+        <div className="border rounded p-2 mb-2">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+                <strong className="small">{title}</strong>
+                <span className={`badge ${pending > 0 ? 'text-bg-warning' : 'text-bg-secondary'}`}>{pending} pending</span>
+                <button
+                    type="button"
+                    className="btn btn-sm btn-primary ms-auto"
+                    disabled={confirming || pending === 0}
+                    onClick={confirm}
+                >
+                    {confirming ? 'Confirming…' : 'Confirm hits'}
+                </button>
+            </div>
+            {loadError && <div className="text-danger small mt-1">{loadError}</div>}
+            {confirmError && <div className="text-danger small mt-1">{confirmError}</div>}
+            {unresolved.length > 0 && (
+                <div className="small mt-1">
+                    <div className="text-warning">Confirmed, but the buyer is not filled for:</div>
+                    <ul className="mb-0">
+                        {unresolved.map((u) => <li key={u.hit_id}>{u.description}: {u.reason}</li>)}
+                    </ul>
+                </div>
+            )}
+            {hits && hits.hits.length > 0 && (
+                <div className="d-flex flex-column gap-1 mt-2" style={{maxHeight: '160px', overflowY: 'auto'}}>
+                    {hits.hits.map((h) => (
+                        <div key={h.id} className="d-flex align-items-center gap-2 small">
+                            {h.url && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={h.url} alt="" style={{height: '32px', width: 'auto', borderRadius: '2px'}}/>
+                            )}
+                            <span className="flex-grow-1 text-truncate">{h.description}</span>
+                            <span className="text-secondary">{h.team}</span>
+                            <span className={`badge ${h.status === 'confirmed' ? 'text-bg-success' : 'text-bg-warning'}`}>{h.status}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {hits && hits.hits.length === 0 && !loadError && <div className="text-secondary small mt-1">No hits yet.</div>}
+        </div>
+    )
+}

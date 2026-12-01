@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react";
-import {getEndpoints, post} from "@/app/lib/backend";
+import {getEndpoints, postChecked} from "@/app/lib/backend";
+import BreakHitsPanel from "@/app/obs/controls/elements/BreakHitsPanel";
 import './demoSettingsComponent.css'
 import {useStream} from "@/app/hooks/useStream";
 
@@ -9,6 +10,7 @@ export default function DemoSettingsComponent({params}: {params: {
 }}) {
     const [stream, refreshStream] = useStream(params.streamId, 20000)
     const [isSetting, setIsSetting] = useState(false)
+    const [switchError, setSwitchError] = useState<string | null>(null)
 
     useEffect(() => {
         if (stream && !stream.active_break_id) {
@@ -21,10 +23,13 @@ export default function DemoSettingsComponent({params}: {params: {
             return
         }
         setIsSetting(true)
-        post(getEndpoints().stream_set_active_break, {
+        setSwitchError(null)
+        postChecked(getEndpoints().stream_set_active_break, {
             stream_id: params.streamId,
             active_break_id: params.breakId,
-        }).then(() => {
+        }).then((r) => {
+            // A failed switch (e.g. unconfirmed hits) changes nothing: show why, keep the old state.
+            if (r.error) setSwitchError(r.error)
             refreshStream()
         }).finally(() => {
             setIsSetting(false)
@@ -43,6 +48,13 @@ export default function DemoSettingsComponent({params}: {params: {
                     <button type='button' className='w-25p btn btn-primary' disabled={isSetting} onClick={setCurrentBreak}>Set</button>
                 </div>}
             </div>
+            {switchError && <div className='pb-2'>
+                <div className='text-danger mb-2'>{switchError}</div>
+                {stream.active_break_id && stream.active_break_id != params.breakId && <>
+                    <BreakHitsPanel breakId={stream.active_break_id} title='Hits of the break being left'/>
+                    <div className='small text-secondary'>After confirming, press Set again.</div>
+                </>}
+            </div>}
         </div>}
     </div>
 }

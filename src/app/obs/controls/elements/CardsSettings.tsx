@@ -23,7 +23,7 @@
 
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {getEndpoints, post} from '@/app/lib/backend'
-import {Photo} from '@/app/entity/entities'
+import {Photo, WNBreak} from '@/app/entity/entities'
 import type {DurableCue, Element, TransientCue} from '@/app/obs/layout/schema'
 import {usePhotoBoard} from '@/app/channel/[id]/photos/usePhotoBoard'
 import {splitName, nameFontSize} from '@/app/common/cardName'
@@ -35,6 +35,8 @@ import {
 import type {PatchElement} from './ElementBlock'
 import {useSettingWrite} from './useSettingWrite'
 import {usePendingFromLayout} from './usePendingFromLayout'
+import BreakPickPopup from './BreakPickPopup'
+import BreakHitsPanel from './BreakHitsPanel'
 
 const CARD_SIZE_KEY = 'photos-controls-card-size'
 const SORT_KEY = 'photos-controls-sort'
@@ -63,8 +65,9 @@ const HIGHLIGHT_DWELL_MS = 500
 // those leave a card zoomed on stream until something else happens to move it.
 const HIGHLIGHT_HEARTBEAT_MS = 1000
 
-export default function CardsSettings({channelId, elementKey, element, onPatchElement, onFireCue, onEmitCue}: {
+export default function CardsSettings({channelId, activeBreak, elementKey, element, onPatchElement, onFireCue, onEmitCue}: {
     channelId: number
+    activeBreak?: WNBreak | null
     elementKey: string
     element: Element
     onPatchElement: PatchElement
@@ -134,7 +137,46 @@ export default function CardsSettings({channelId, elementKey, element, onPatchEl
 
     // ---- card grid (ported from channel/[id]/photos/controls/page.tsx) --------------------------
 
-    const {photos, markSold} = usePhotoBoard(channelId, true)
+    const {photos, markSold, refresh} = usePhotoBoard(channelId, true)
+
+    // Build cards (series-to-build-plan.md §11): a click opens the break popup instead of toggling.
+    // `popupCards` is the list the popup will take; null = closed. day_id of a break is its stream.
+    const [popupCards, setPopupCards] = useState<Photo[] | null>(null)
+    const [boxCode, setBoxCode] = useState('')
+    const [boxMessage, setBoxMessage] = useState<string | null>(null)
+    const [hitsRefresh, setHitsRefresh] = useState(0)
+    const streamId = activeBreak?.day_id ?? null
+    const hasBuildCards = photos.some((p) => p.source === 'build')
+
+    function openForCard(photo: Photo) {
+        const code = (photo.box_code ?? '').trim().toLowerCase()
+        const rest = code === '' ? [] : photos.filter((p) =>
+            p.source === 'build' && !p.is_sold && !p.is_deleted && p.id !== photo.id &&
+            (p.box_code ?? '').trim().toLowerCase() === code)
+        setPopupCards([photo, ...rest])
+    }
+
+    function submitBoxCode() {
+        const code = boxCode.trim().toLowerCase()
+        if (code === '') return
+        const found = photos.filter((p) =>
+            p.source === 'build' && !p.is_sold && !p.is_deleted && (p.box_code ?? '').trim().toLowerCase() === code)
+        if (found.length === 0) {
+            setBoxMessage(`No unsold card has box code "${boxCode.trim()}".`)
+            return
+        }
+        setBoxMessage(null)
+        setPopupCards(found)
+    }
+
+    function onHitsAdded() {
+        setPopupCards(null)
+        setBoxCode('')
+        setBoxMessage(null)
+        refresh()
+        setHitsRefresh((n) => n + 1)
+        onFireCue?.({kind: 'photos-changed'})
+    }
 
     // Pending-sold-cards (pending-sold-cards-plan.md §3): the layout is the single source of
     // truth for which cards are pending removal — this is read-only, no events poll or tracker of
@@ -251,6 +293,10 @@ export default function CardsSettings({channelId, elementKey, element, onPatchEl
     }, [clearDwell])
 
     function handleMarkSold(photo: Photo) {
+        if (photo.source === 'build') {
+            if (!photo.is_sold && streamId !== null) openForCard(photo)
+            return
+        }
         markSold(photo.id, !photo.is_sold)
         // The board's photo_board poll is 120s (useLayoutData.tsx) — without this cue a mark-sold
         // here would take up to two minutes to reach the OBS board.
@@ -328,6 +374,13 @@ export default function CardsSettings({channelId, elementKey, element, onPatchEl
                             background: 'rgba(128,128,128,0.4)',
                             pointerEvents: 'none',
                         }} />
+                    )}
+                    {photo.is_sold && photo.source === 'build' && photo.hit_break_number !== undefined && (
+                        <div style={{
+                            position: 'absolute', top: '2px', right: '2px',
+                            background: '#000', color: '#fff', borderRadius: '2px',
+                            padding: '0 3px', fontSize: '11px', pointerEvents: 'none',
+                        }}>Break {photo.hit_break_number}</div>
                     )}
                     {photo.team && (
                         <img
@@ -481,6 +534,27 @@ export default function CardsSettings({channelId, elementKey, element, onPatchEl
 
             <hr/>
 
+            {hasBuildCards && (
+                <div className="mb-2">
+                    <form className="d-flex align-items-center gap-2 mb-2" onSubmit={(e) => { e.preventDefault(); submitBoxCode() }}>
+                        <label className="form-label mb-0 small text-nowrap" htmlFor={`ctl-boxCode-${elementKey}`}>Box code</label>
+                        <input
+                            id={`ctl-boxCode-${elementKey}`}
+                            type="text"
+                            className="form-control form-control-sm"
+                            style={{width: '110px'}}
+                            value={boxCode}
+                            onChange={(e) => { setBoxCode(e.target.value); setBoxMessage(null) }}
+                        />
+                        <button type="submit" className="btn btn-sm btn-primary" disabled={boxCode.trim() === '' || streamId === null}>Take box</button>
+                        {boxMessage && <span className="text-danger small">{boxMessage}</span>}
+                    </form>
+                    {activeBreak && (
+                        <BreakHitsPanel breakId={activeBreak.id} refreshKey={hitsRefresh} onConfirmed={() => { setHitsRefresh((n) => n + 1) }}/>
+                    )}
+                </div>
+            )}
+
             <div className="d-flex align-items-center gap-4 mb-2 flex-wrap">
                 <div className="d-flex align-items-center gap-3" style={{width: '260px'}}>
                     <label className="text-nowrap small">Size: {cardSize}px</label>
@@ -529,6 +603,15 @@ export default function CardsSettings({channelId, elementKey, element, onPatchEl
                         {sold.map((p) => renderCard(p))}
                     </>}
             </div>
+            {popupCards && streamId !== null && (
+                <BreakPickPopup
+                    streamId={streamId}
+                    activeBreakId={activeBreak?.id ?? null}
+                    cards={popupCards}
+                    onDone={onHitsAdded}
+                    onCancel={() => setPopupCards(null)}
+                />
+            )}
         </div>
     )
 }

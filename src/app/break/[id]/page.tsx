@@ -8,6 +8,7 @@ import {HighBidOptions, IsNone, Teams} from "@/app/common/teams";
 import {BreakSwitchComponent} from "@/app/break/[id]/breakSwitchComponent";
 import {ImportBreakComponent} from "@/app/break/[id]/importBreakComponent";
 import {BreakSeriesComponent} from "@/app/break/[id]/breakSeriesComponent";
+import {BreakBuildComponent} from "@/app/break/[id]/breakBuildComponent";
 
 export default function Page({params} : {params: {id: string}}) {
     const breakId = parseInt(params.id)
@@ -174,6 +175,7 @@ export default function Page({params} : {params: {id: string}}) {
                             seriesId={breakObject.series_id}
                             onSeriesSet={(id) => setBreakObject({...breakObject, series_id: id})}
                         />
+                        <BreakBuildComponent breakId={breakId}/>
                     </div>
                     <div className="d-flex align-items-end gap-2">
                         <ImportBreakComponent breakId={breakId} events={events} onImported={refreshEvents}/>

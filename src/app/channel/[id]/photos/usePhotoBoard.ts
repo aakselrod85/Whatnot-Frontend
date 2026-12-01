@@ -25,5 +25,5 @@ export function usePhotoBoard(channelId: number, withSold = false) {
             .catch(() => setPhotos(snapshot))
     }
 
-    return {photos, markSold}
+    return {photos, markSold, refresh: fetchPhotos}
 }
