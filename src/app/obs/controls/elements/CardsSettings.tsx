@@ -536,7 +536,8 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
 
             {hasBuildCards && (
                 <div className="mb-2">
-                    <form className="d-flex align-items-center gap-2 mb-2" onSubmit={(e) => { e.preventDefault(); submitBoxCode() }}>
+                    {/* Box codes are optional: the form only shows when some card on the board has one. */}
+                    <form hidden={!photos.some((p) => (p.box_code ?? '').trim() !== '')} className="d-flex align-items-center gap-2 mb-2" onSubmit={(e) => { e.preventDefault(); submitBoxCode() }}>
                         <label className="form-label mb-0 small text-nowrap" htmlFor={`ctl-boxCode-${elementKey}`}>Box code</label>
                         <input
                             id={`ctl-boxCode-${elementKey}`}
