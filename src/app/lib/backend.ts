@@ -82,6 +82,7 @@ export function getEndpoints()  {
         board_hit:             "/api/board/hit",
         break_hits:            "/api/break/hits",
         break_build:           "/api/break/build",
+        break_team_prices:     "/api/break/team_prices",
         break_confirm_hits:    "/api/break/confirm_hits",
         stream_fill_hit_buyers: "/api/stream/fill_hit_buyers",
 
