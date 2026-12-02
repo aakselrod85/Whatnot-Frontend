@@ -36,7 +36,7 @@ export const BreakBuildComponent: FC<{breakId: number}> = ({breakId}) => {
             {!loaded && <span className="text-muted small">Loading…</span>}
             {loaded && error && <span className="text-danger small">{error}</span>}
             {loaded && !error && !build && (
-                <span className="text-muted small">None attached. Attach one on the show's page in MOB AIO.</span>
+                <span className="text-muted small">None attached. Attach one on the shows page in MOB AIO.</span>
             )}
             {loaded && !error && build && (
                 <div className="d-flex align-items-center gap-2 flex-wrap">
