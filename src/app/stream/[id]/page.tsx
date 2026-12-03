@@ -3,15 +3,12 @@
 import React, {useEffect, useState} from "react";
 import {Teams} from "@/app/common/teams";
 import {getEndpoints, get, post, postChecked} from "@/app/lib/backend";
-import {Event, GetChannelsChannel, GiveawayTypeNone, Series, WhatnotShow, WhatnotShowsResponse, SeriesPreset, WNBreak} from "@/app/entity/entities";
+import {Event, GetChannelsChannel, GiveawayTypeNone, Series, SeriesPreset, WNBreak} from "@/app/entity/entities";
 import {useRouter} from "next/navigation";
 import {sortBreaksById} from "@/app/common/breaks";
 import {useStream} from "@/app/hooks/useStream";
 import {MobAioLink} from "@/app/component/mobAioLink";
-import {WhatnotShowStepComponent} from "@/app/stream/[id]/whatnotShowStepComponent";
-import {StreamStatusBadge, RunStatusBadge} from "@/app/stream/[id]/statusBadges";
-import {ShowReconciliationListItem, ShowReconciliation} from "@/app/entity/entities";
-import {WhatnotShowPickerComponent} from "@/app/stream/[id]/whatnotShowPickerComponent";
+import {StreamStatusBadge} from "@/app/stream/[id]/statusBadges";
 
 export default function Page({params} : {params: {id: string}}) {
     let streamId = parseInt(params.id)
@@ -27,19 +24,6 @@ export default function Page({params} : {params: {id: string}}) {
     const [presetId, setPresetId] = useState<number | null>(null)
     const [presetSeriesIds, setPresetSeriesIds] = useState<number[]>([])
     const [applying, setApplying] = useState(false)
-    const [shows, setShows] = useState<WhatnotShow[]>([])
-    const [showPickerOpen, setShowPickerOpen] = useState(false)
-    const [showsLoadedOnce, setShowsLoadedOnce] = useState(false)
-    const [showsLoading, setShowsLoading] = useState(false)
-    const [showsPartialFailure, setShowsPartialFailure] = useState(false)
-    const [olderCursor, setOlderCursor] = useState('')
-    const [hasOlderShows, setHasOlderShows] = useState(false)
-    const [olderLoading, setOlderLoading] = useState(false)
-    const [olderFailed, setOlderFailed] = useState(false)
-    const [skipped, setSkipped] = useState(false)
-    const [lastRun, setLastRun] = useState<ShowReconciliationListItem | null | undefined>(undefined)
-    const [reconciling, setReconciling] = useState<'apply' | 'report' | null>(null)
-    const [reconcileError, setReconcileError] = useState<string | null>(null)
     const [fillingBuyers, setFillingBuyers] = useState(false)
     const [fillResult, setFillResult] = useState<{filled: number, unresolved: {hit_id: number, description: string, reason: string}[]} | null>(null)
     const [fillError, setFillError] = useState<string | null>(null)
@@ -57,37 +41,6 @@ export default function Page({params} : {params: {id: string}}) {
         setFillResult({filled: r.data.filled, unresolved: r.data.unresolved ?? []})
     }
 
-    useEffect(() => {
-        post(getEndpoints().stream_reconciliation, {stream_id: streamId})
-            .then((r: {item?: ShowReconciliationListItem | null}) => setLastRun(r?.item ?? null))
-            .catch(() => setLastRun(null))
-    }, [streamId, stream?.whatnot_show_id])
-
-    async function runReconciliation(dryRun: boolean) {
-        setReconciling(dryRun ? 'report' : 'apply')
-        setReconcileError(null)
-        try {
-            const r: ShowReconciliation & {error?: string} = await post(getEndpoints().stream_reconcile, {stream_id: streamId, dry_run: dryRun})
-            if (!r || !r.id) {
-                setReconcileError((r as {error?: string} | null)?.error ?? 'Reconciliation failed')
-                return
-            }
-            router.push(`/stream/${streamId}/reconciliation`)
-        } catch (e) {
-            setReconcileError(String(e))
-        } finally {
-            setReconciling(null)
-        }
-    }
-
-    function lastRunText(r: ShowReconciliationListItem): string {
-        const s = r.summary
-        const parts = [new Date(r.started_at).toLocaleString()]
-        if (r.status === 'applied') parts.push(`${s.fixed + s.price_fixed} teams fixed`, `${s.events_added ?? 0} new events added`, `${s.added} giveaways added`)
-        else if (r.status === 'dry_run') parts.push(`${s.fixed + s.price_fixed} teams to fix`, `${s.events_added ?? 0} new events to add`, `${s.added} giveaways to add`)
-        else if (r.status === 'needs_manual') parts.push(`${s.blocking} blocking issues`)
-        return parts.join(' · ')
-    }
     let router = useRouter()
 
     useEffect(() => {
@@ -105,80 +58,6 @@ export default function Page({params} : {params: {id: string}}) {
             if (data) setChannelId(data.id)
         })
     }, []);
-
-    async function loadShows() {
-        if (!channelId || olderLoading) return
-        setShowsLoading(true)
-        try {
-            const results = await Promise.all(['live', 'scheduled', 'ended'].map(status =>
-                post(getEndpoints().whatnot_shows, {channel_id: channelId, status})
-                    .then((r: WhatnotShowsResponse) => (Array.isArray(r?.shows) ? r : null))
-                    .catch(() => null)
-            ))
-            const [live, scheduled, ended] = results
-            const scheduledSorted = [...(scheduled?.shows ?? [])]
-                .sort((a, b) => {
-                    if (!a.scheduled_start_at && !b.scheduled_start_at) return 0
-                    if (!a.scheduled_start_at) return 1
-                    if (!b.scheduled_start_at) return -1
-                    return new Date(a.scheduled_start_at).getTime() - new Date(b.scheduled_start_at).getTime()
-                })
-                .slice(0, 10)
-            setShows([...(live?.shows ?? []), ...scheduledSorted, ...(ended?.shows ?? [])])
-            setOlderCursor(ended?.next_cursor ?? '')
-            setHasOlderShows(!!ended?.has_more)
-            setOlderFailed(false)
-            setShowsPartialFailure(results.some(r => r === null))
-            setShowsLoadedOnce(true)
-        } finally {
-            setShowsLoading(false)
-        }
-    }
-
-    // Returns how many new shows were added. The first batch can repeat shows already listed, because it
-    // restarts from the page where the 2-day cutoff stopped.
-    async function loadOlderShows(): Promise<number> {
-        if (!channelId || olderLoading) return 0
-        setOlderLoading(true)
-        setOlderFailed(false)
-        try {
-            const r: WhatnotShowsResponse | null = await post(getEndpoints().whatnot_shows, {
-                channel_id: channelId,
-                status: 'ended',
-                older: true,
-                cursor: olderCursor,
-            })
-            if (!r || !Array.isArray(r.shows)) {
-                setOlderFailed(true)
-                return 0
-            }
-            const added = r.shows.filter(sh => !shows.some(existing => existing.id === sh.id))
-            setShows([...shows, ...added])
-            setOlderCursor(r.next_cursor ?? '')
-            setHasOlderShows(!!r.has_more)
-            return added.length
-        } catch {
-            setOlderFailed(true)
-            return 0
-        } finally {
-            setOlderLoading(false)
-        }
-    }
-
-    async function changeWhatnotShow(value: string): Promise<boolean> {
-        const resp = await post(getEndpoints().stream_set_whatnot_show, {
-            stream_id: streamId,
-            whatnot_show_id: value || null,
-            whatnot_show_name: shows.find(sh => sh.id === value)?.title ?? null,
-        })
-        if (!resp?.success) {
-            toast('Failed to update Whatnot show')
-            return false
-        }
-        refreshStream()
-        toast(value ? 'Whatnot show linked' : 'Whatnot show unlinked')
-        return true
-    }
 
     function removeBreak(index: number) {
         setBreaks((old) => {
@@ -284,18 +163,7 @@ export default function Page({params} : {params: {id: string}}) {
         toast(`Preset "${p.name}" applied to ${n} breaks`)
     }
 
-    const needsStep = !!stream && !stream.whatnot_show_id && !skipped
     const pageLoading = !stream
-    const wantShows = showPickerOpen || needsStep
-
-    // Shows are slow to list, so fetch them only when the new-stream step or the picker needs them.
-    // The Whatnot API key lives on the channel (DB-only column), so this also waits for the channel id.
-    // A failed or partial load is retried the next time the picker opens.
-    useEffect(() => {
-        if (!channelId || !wantShows) return
-        if (showsLoadedOnce && !showsPartialFailure) return
-        void loadShows()
-    }, [channelId, wantShows]);
 
     const presetRows = Math.max(breaks.length, presetSeriesIds.length)
 
@@ -318,15 +186,6 @@ export default function Page({params} : {params: {id: string}}) {
             </div>
             {pageLoading ? (
                 <div className="text-center text-muted mt-5">Loading…</div>
-            ) : needsStep ? (
-                <WhatnotShowStepComponent
-                    shows={shows}
-                    loading={showsLoading || !showsLoadedOnce}
-                    partialFailure={showsPartialFailure}
-                    onSelect={changeWhatnotShow}
-                    onRetry={() => void loadShows()}
-                    onSkip={() => setSkipped(true)}
-                />
             ) : (<>
             {/* Two equal halves: the centre line of the viewport is the seam. Buttons hug it from the left,
                 the breaks list starts from it on the right. */}
@@ -337,30 +196,14 @@ export default function Page({params} : {params: {id: string}}) {
                         <label className="form-label mb-1">Whatnot show</label>
                         <small className="text-muted d-block">
                             {stream?.whatnot_show_id
-                                ? (stream.whatnot_show_name ?? shows.find(sh => sh.id === stream.whatnot_show_id)?.title ?? stream.whatnot_show_id)
+                                ? (stream.whatnot_show_name ?? stream.whatnot_show_id)
                                 : 'No Whatnot show linked'}
                         </small>
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline-light"
-                            disabled={!(channelId && stream)}
-                            onClick={() => setShowPickerOpen(true)}
-                        >
-                            {!(channelId && stream) ? 'Loading…' : (stream.whatnot_show_id ? 'Change' : 'Select show')}
-                        </button>
+                        <MobAioLink path={`/shows/${streamId}`} label="Change in MOR"/>
                     </div>
                     <div>
                         <label className="form-label mb-1">Status</label>{' '}
                         <StreamStatusBadge status={stream?.status}/>
-                        <small className="text-muted d-block">
-                            Last reconciliation:{' '}
-                            {lastRun === undefined ? '…' : lastRun === null ? 'never' : (
-                                <>
-                                    <a href={`/stream/${streamId}/reconciliation`}>{lastRunText(lastRun)}</a>{' '}
-                                    <RunStatusBadge status={lastRun.status}/>
-                                </>
-                            )}
-                        </small>
                     </div>
                     {stream?.status === 'verified' && (
                         <div>
@@ -380,25 +223,7 @@ export default function Page({params} : {params: {id: string}}) {
                             )}
                         </div>
                     )}
-                    <button
-                        type="button"
-                        className="btn btn-primary"
-                        disabled={!stream?.whatnot_show_id || !!reconciling}
-                        title={stream?.whatnot_show_id ? '' : 'Link a Whatnot show first'}
-                        onClick={() => runReconciliation(false)}
-                    >
-                        {reconciling === 'apply' ? 'Reconciling… (~1 min)' : 'Reconcile now'}
-                    </button>
-                    <button
-                        type="button"
-                        className="btn btn-outline-primary"
-                        disabled={!stream?.whatnot_show_id || !!reconciling}
-                        title={stream?.whatnot_show_id ? 'Report only, nothing is changed' : 'Link a Whatnot show first'}
-                        onClick={() => runReconciliation(true)}
-                    >
-                        {reconciling === 'report' ? 'Building report… (~1 min)' : 'Reconcile report'}
-                    </button>
-                    {reconcileError && <div className="text-danger small">{reconcileError}</div>}
+                    <MobAioLink path={`/shows/${streamId}`} label="Reconciliation in MOR"/>
                     <button type="button" className="btn btn-primary" onClick={() => router.push(`/package/${streamId}`)}>
                         Package all
                     </button>
@@ -471,21 +296,6 @@ export default function Page({params} : {params: {id: string}}) {
                 </div>
             </div>
             </>)}
-            {showPickerOpen && (
-                <WhatnotShowPickerComponent
-                    shows={shows}
-                    loading={showsLoading || !showsLoadedOnce}
-                    partialFailure={showsPartialFailure}
-                    currentShowId={stream?.whatnot_show_id ?? null}
-                    onSelect={changeWhatnotShow}
-                    onRetry={() => void loadShows()}
-                    onClose={() => setShowPickerOpen(false)}
-                    hasOlder={hasOlderShows}
-                    olderLoading={olderLoading}
-                    olderFailed={olderFailed}
-                    onLoadOlder={loadOlderShows}
-                />
-            )}
             {presetOpen && (
                 <div className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center z-3" style={{background: 'rgba(0,0,0,0.6)'}}>
                     <div className="bg-dark text-white border rounded p-3" style={{width: '640px', maxHeight: '90vh', overflowY: 'auto'}}>
