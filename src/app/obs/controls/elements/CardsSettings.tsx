@@ -22,7 +22,7 @@
 // call) does go through useSettingWrite.ts, pushing a `cardsBoardSettings` refetch on save.
 
 import {useCallback, useEffect, useRef, useState} from 'react'
-import {getEndpoints, post} from '@/app/lib/backend'
+import {getEndpoints, post, postChecked} from '@/app/lib/backend'
 import {Photo, WNBreak} from '@/app/entity/entities'
 import type {DurableCue, Element, TransientCue} from '@/app/obs/layout/schema'
 import {usePhotoBoard} from '@/app/channel/[id]/photos/usePhotoBoard'
@@ -145,6 +145,10 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
     const [boxCode, setBoxCode] = useState('')
     const [boxMessage, setBoxMessage] = useState<string | null>(null)
     const [hitsRefresh, setHitsRefresh] = useState(0)
+    // A sold build card the host clicked to un-mark; confirmed in the bar above the grid.
+    const [unmark, setUnmark] = useState<Photo | null>(null)
+    const [unmarking, setUnmarking] = useState(false)
+    const [unmarkError, setUnmarkError] = useState<string | null>(null)
     const streamId = activeBreak?.day_id ?? null
     const hasBuildCards = photos.some((p) => p.source === 'build')
 
@@ -292,9 +296,33 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
         }
     }, [clearDwell])
 
+    // A removed hit puts its card back on the board: refresh the grid, the hits strip and OBS.
+    function afterHitRemoved() {
+        refresh()
+        setHitsRefresh((n) => n + 1)
+        onFireCue?.({kind: 'photos-changed'})
+    }
+
+    async function confirmUnmark() {
+        if (!unmark || unmark.hit_id === undefined) return
+        setUnmarking(true)
+        setUnmarkError(null)
+        const r = await postChecked(getEndpoints().break_hit_remove, {hit_id: unmark.hit_id})
+        setUnmarking(false)
+        setUnmark(null)
+        if (r.error) setUnmarkError(r.error)
+        afterHitRemoved()
+    }
+
     function handleMarkSold(photo: Photo) {
         if (photo.source === 'build') {
-            if (!photo.is_sold && streamId !== null) openForCard(photo)
+            if (!photo.is_sold) {
+                if (streamId !== null) openForCard(photo)
+            } else if (photo.hit_id !== undefined) {
+                // Un-marking is a separate, confirmed step (the bar above the grid), never a toggle.
+                setUnmarkError(photo.hit_locked ? `"${photo.name || 'This card'}" already has its buyer, so it can't be un-marked.` : null)
+                setUnmark(photo.hit_locked ? null : photo)
+            }
             return
         }
         markSold(photo.id, !photo.is_sold)
@@ -551,8 +579,27 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
                         {boxMessage && <span className="text-danger small">{boxMessage}</span>}
                     </form>
                     {activeBreak && (
-                        <BreakHitsPanel breakId={activeBreak.id} refreshKey={hitsRefresh} onConfirmed={() => { setHitsRefresh((n) => n + 1) }}/>
+                        <BreakHitsPanel
+                            breakId={activeBreak.id}
+                            refreshKey={hitsRefresh}
+                            onConfirmed={() => { setHitsRefresh((n) => n + 1) }}
+                            onRemoved={afterHitRemoved}
+                        />
                     )}
+                    {unmark && (
+                        <div className="alert alert-warning d-flex align-items-center gap-2 py-1 px-2 mb-2 small">
+                            <span className="flex-grow-1">
+                                Un-mark &quot;{unmark.name || 'card'}&quot;
+                                {unmark.hit_break_number !== undefined ? ` (Break ${unmark.hit_break_number}, ${unmark.hit_status})` : ''}?
+                                {' '}Its hit is removed and the card goes back on the board.
+                            </span>
+                            <button type="button" className="btn btn-sm btn-danger" disabled={unmarking} onClick={confirmUnmark}>
+                                {unmarking ? 'Un-marking…' : 'Un-mark'}
+                            </button>
+                            <button type="button" className="btn btn-sm btn-outline-secondary" disabled={unmarking} onClick={() => setUnmark(null)}>Cancel</button>
+                        </div>
+                    )}
+                    {unmarkError && <div className="text-danger small mb-2">{unmarkError}</div>}
                 </div>
             )}
 

@@ -92,28 +92,28 @@ const SETTINGS_PANELS = {
     // Shares one settings panel with `board:cobra_flat` (cobra-flat-board-plan.md §6): the tier
     // thresholds are channel-wide, and are the only setting either board reads. The "Side Cards
     // Price" card the panel also carries is irrelevant to cobra_flat but harmless.
-    'board:cobra': ({channelId, seriesId, onFireCue}) => <CobraBoardSettings channelId={channelId} seriesId={seriesId} onFireCue={onFireCue}/>,
-    'board:cobra_flat': ({channelId, seriesId, onFireCue}) => <CobraBoardSettings channelId={channelId} seriesId={seriesId} onFireCue={onFireCue}/>,
+    'board:cobra': ({channelId, activeBreak, onFireCue}) => <CobraBoardSettings channelId={channelId} activeBreak={activeBreak} onFireCue={onFireCue}/>,
+    'board:cobra_flat': ({channelId, activeBreak, onFireCue}) => <CobraBoardSettings channelId={channelId} activeBreak={activeBreak} onFireCue={onFireCue}/>,
     // Tile art only: the prices controls were removed on request (2026-10-07). The board still
     // orders by tier, reading the channel-wide thresholds set from a cobra/cobra_flat block (or the
     // pricing.ts defaults when none were ever set).
     'board:rips_flat': ({elementKey, element, onPatchElement}) => <RipsFlatBoardSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement}/>,
-    'board:sport_style': ({elementKey, element, currentPhase, channelId, seriesId, onPatchElement, onEmitCue, onFireCue}) => (
-        <SportStyleBoardSettings elementKey={elementKey} element={element} currentPhase={currentPhase} channelId={channelId} seriesId={seriesId} onPatchElement={onPatchElement} onEmitCue={onEmitCue} onFireCue={onFireCue}/>
+    'board:sport_style': ({elementKey, element, currentPhase, channelId, activeBreak, onPatchElement, onEmitCue, onFireCue}) => (
+        <SportStyleBoardSettings elementKey={elementKey} element={element} currentPhase={currentPhase} channelId={channelId} activeBreak={activeBreak} onPatchElement={onPatchElement} onEmitCue={onEmitCue} onFireCue={onFireCue}/>
     ),
-    'board:sport_priced': ({elementKey, element, currentPhase, channelId, seriesId, onPatchElement, onEmitCue, onFireCue}) => (
-        <SportPricedBoardSettings elementKey={elementKey} element={element} currentPhase={currentPhase} channelId={channelId} seriesId={seriesId} onPatchElement={onPatchElement} onEmitCue={onEmitCue} onFireCue={onFireCue}/>
+    'board:sport_priced': ({elementKey, element, currentPhase, channelId, activeBreak, onPatchElement, onEmitCue, onFireCue}) => (
+        <SportPricedBoardSettings elementKey={elementKey} element={element} currentPhase={currentPhase} channelId={channelId} activeBreak={activeBreak} onPatchElement={onPatchElement} onEmitCue={onEmitCue} onFireCue={onFireCue}/>
     ),
     'widget:pick2': ({channelId, onFireCue}) => <Pick2Settings channelId={channelId} onFireCue={onFireCue}/>,
     'widget:stashorpass': ({channelId, onFireCue}) => <StashOrPassSettings channelId={channelId} onFireCue={onFireCue}/>,
-    'widget:name': ({seriesId, onFireCue}) => <NameSettings seriesId={seriesId} onFireCue={onFireCue}/>,
-    'widget:boxesPerBreak': ({seriesId, onFireCue}) => <BoxesPerBreakSettings seriesId={seriesId} onFireCue={onFireCue}/>,
+    'widget:name': ({activeBreak, onFireCue}) => <NameSettings activeBreak={activeBreak} onFireCue={onFireCue}/>,
+    'widget:boxesPerBreak': ({activeBreak, onFireCue}) => <BoxesPerBreakSettings activeBreak={activeBreak} onFireCue={onFireCue}/>,
     // boxesLeft has no settings of its own — falls to "No settings.".
     'widget:boxesLeft': null,
     // The "show percentage" setting is channel-wide and only affects the chasersLeft display
     // (obs-layout-plan.md §2.7).
-    'widget:chasersLeft': ({channelId, elementKey, seriesId, onFireCue}) => (
-        <CountSettings channelId={channelId} elementKey={elementKey} seriesId={seriesId} onFireCue={onFireCue}/>
+    'widget:chasersLeft': ({channelId, elementKey, activeBreak, onFireCue}) => (
+        <CountSettings channelId={channelId} elementKey={elementKey} activeBreak={activeBreak} onFireCue={onFireCue}/>
     ),
     results: ({elementKey, element, onPatchElement}) => <ResultsSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement}/>,
     resultsThin: ({elementKey, element, onPatchElement}) => <ThinResultsSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement}/>,
@@ -147,21 +147,20 @@ const SETTINGS_PANELS = {
             onPatchElement={onPatchElement}
         />
     ),
-    priceRanges: ({elementKey, element, onPatchElement, seriesId, onFireCue}) => (
+    priceRanges: ({elementKey, element, onPatchElement, activeBreak, onFireCue}) => (
         <PriceRangesSettings
             elementKey={elementKey}
             element={element}
             onPatchElement={onPatchElement}
-            seriesId={seriesId}
+            activeBreak={activeBreak}
             onFireCue={onFireCue}
         />
     ),
-    priceSign: ({elementKey, element, onPatchElement, seriesId, activeBreak, onBreakRefresh, onFireCue}) => (
+    priceSign: ({elementKey, element, onPatchElement, activeBreak, onBreakRefresh, onFireCue}) => (
         <PriceSignSettings
             elementKey={elementKey}
             element={element}
             onPatchElement={onPatchElement}
-            seriesId={seriesId}
             activeBreak={activeBreak}
             onBreakRefresh={onBreakRefresh}
             onFireCue={onFireCue}
@@ -173,10 +172,10 @@ const SETTINGS_PANELS = {
     // Full props set (obs-ticker-plan.md §6): it needs both the layout-config path
     // (`onPatchElement`, for its own line/slot fields) and the backend path (`channelId`/
     // `seriesId`/`onFireCue`, forwarded into the six mounted widget settings panels).
-    ticker: ({channelId, seriesId, elementKey, element, onPatchElement, onFireCue}) => (
+    ticker: ({channelId, activeBreak, elementKey, element, onPatchElement, onFireCue}) => (
         <TickerSettings
             channelId={channelId}
-            seriesId={seriesId}
+            activeBreak={activeBreak}
             elementKey={elementKey}
             element={element}
             onPatchElement={onPatchElement}

@@ -62,6 +62,8 @@ export interface Series {
     used_cards: number
     default_price: string
     kind: SeriesKind
+    // Set by the break-keyed routes only: 'build' = answered from the planned show (id 0).
+    source?: 'build' | 'series'
 }
 
 // One row of a `price_ranges` series' contents (series-price-ranges-plan.md §1.2): "how many cards
@@ -123,6 +125,9 @@ export interface Photo {
     hit_break_id?: number
     hit_break_number?: number
     hit_status?: 'pending' | 'confirmed'
+    hit_id?: number
+    /** The hit has its buyer filled and can no longer be removed. */
+    hit_locked?: boolean
 }
 
 export interface BoardHitRow {
@@ -131,6 +136,8 @@ export interface BoardHitRow {
     team: string
     url: string
     status: 'pending' | 'confirmed'
+    /** Buyer filled: the hit can no longer be removed. */
+    locked?: boolean
 }
 
 export interface BreakHitsResponse {

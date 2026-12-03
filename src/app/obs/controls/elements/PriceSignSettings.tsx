@@ -6,19 +6,20 @@
 // elements read the same series data), plus one element-level input ("Font scale")
 // written through onPatchElement.
 
-import {useEffect, useState} from 'react'
+import {useState} from 'react'
 import {getEndpoints, post} from '@/app/lib/backend'
-import type {Series, WNBreak} from '@/app/entity/entities'
+import type {WNBreak} from '@/app/entity/entities'
 import type {DurableCue, Element} from '@/app/obs/layout/schema'
 import SeriesPriceRangesEditor from '@/app/component/seriesPriceRangesEditor'
 import {useSettingWrite} from './useSettingWrite'
+import {useBreakPriceRanges, useBreakSeries} from './useBreakSeries'
+import CalculatedRanges from './CalculatedRanges'
 import type {PatchElement} from './ElementBlock'
 
 type Props = {
     elementKey: string
     element: Element
     onPatchElement: PatchElement
-    seriesId?: number | null
     // price-ranges-v2-plan.md §B.5 — the active break and a refetch of it after the panel changes
     // the break's series.
     activeBreak?: WNBreak | null
@@ -26,18 +27,17 @@ type Props = {
     onFireCue?: (cue: DurableCue) => void
 }
 
-export default function PriceSignSettings({elementKey, element, onPatchElement, seriesId, activeBreak, onBreakRefresh, onFireCue}: Props) {
-    const [series, setSeries] = useState<Series | null>(null)
+export default function PriceSignSettings({elementKey, element, onPatchElement, activeBreak, onBreakRefresh, onFireCue}: Props) {
+    const {series} = useBreakSeries(activeBreak)
+    const rows = useBreakPriceRanges(activeBreak)
     const {save: writeSetting, saving} = useSettingWrite(onFireCue)
-
-    useEffect(() => {
-        if (!seriesId) {
-            setSeries(null)
-            return
-        }
-        post(getEndpoints().series_get, {id: seriesId})
-            .then((d: Series) => { if (d && !('error' in d)) setSeries(d) })
-    }, [seriesId])
+    const [confirmReplace, setConfirmReplace] = useState(false)
+    // The break's own `price_ranges` series takes over from planned-show lines when attached.
+    const breakSeriesId = activeBreak?.series_id ?? null
+    const attached = !!breakSeriesId && (
+        (series?.source !== 'build' && series?.kind === 'price_ranges') || rows.some((r) => r.series_id !== 0)
+    )
+    const seriesId = breakSeriesId
 
     const ps = element.kind === 'priceSign' ? element : null
     const fontScale = ps?.fontScale ?? 1
@@ -107,6 +107,42 @@ export default function PriceSignSettings({elementKey, element, onPatchElement, 
         )
     }
 
+    if (!attached && series?.source === 'build') {
+        return (
+            <div className="d-flex flex-column gap-2">
+                {elementInputs}
+                {rows.length > 0
+                    ? <CalculatedRanges rows={rows}/>
+                    : <div className="text-secondary small">The planned show has no price lines.</div>}
+                <div className="d-flex align-items-center gap-2">
+                    {!seriesId && (
+                        <button className="btn btn-sm btn-primary" disabled={saving} onClick={createSeries}>
+                            Create price-ranges series
+                        </button>
+                    )}
+                    {!!seriesId && !confirmReplace && (
+                        <button className="btn btn-sm btn-warning" disabled={saving} onClick={() => setConfirmReplace(true)}>
+                            Replace break&apos;s series with price-ranges series
+                        </button>
+                    )}
+                    {!!seriesId && confirmReplace && (
+                        <>
+                            <span className="small">Replace the series on this break?</span>
+                            <button
+                                className="btn btn-sm btn-warning"
+                                disabled={saving}
+                                onClick={() => { setConfirmReplace(false); void createSeries() }}
+                            >
+                                Yes, replace
+                            </button>
+                            <button className="btn btn-sm btn-secondary" onClick={() => setConfirmReplace(false)}>Cancel</button>
+                        </>
+                    )}
+                </div>
+            </div>
+        )
+    }
+
     if (!seriesId) {
         return (
             <div className="d-flex flex-column gap-2">
@@ -121,7 +157,7 @@ export default function PriceSignSettings({elementKey, element, onPatchElement, 
         )
     }
 
-    if (!series || series.id !== seriesId) {
+    if (!series || (series.source !== 'build' && series.id !== seriesId)) {
         return (
             <div className="d-flex flex-column gap-2">
                 {elementInputs}
@@ -130,7 +166,7 @@ export default function PriceSignSettings({elementKey, element, onPatchElement, 
         )
     }
 
-    if (series.kind !== 'price_ranges') {
+    if (!attached) {
         return (
             <div className="d-flex flex-column gap-2">
                 {elementInputs}

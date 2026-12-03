@@ -83,7 +83,15 @@ export function getEndpoints()  {
         break_hits:            "/api/break/hits",
         break_build:           "/api/break/build",
         break_team_prices:     "/api/break/team_prices",
+        // series-to-build-phase2-plan.md §7 — break-keyed reads/writes that answer from the planned
+        // show (MOB AIO build) when there is one, else from the break's series.
+        break_series:                   "/api/break/series",
+        break_series_update:            "/api/break/series/update",
+        break_boxes_per_break:          "/api/break/boxes_per_break",
+        break_boxes_per_break_update:   "/api/break/boxes_per_break/update",
+        break_price_ranges:             "/api/break/price_ranges",
         break_confirm_hits:    "/api/break/confirm_hits",
+        break_hit_remove:      "/api/break/hit/remove",
         stream_fill_hit_buyers: "/api/stream/fill_hit_buyers",
 
         break_set_series:      "/api/break/set_series",

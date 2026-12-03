@@ -116,14 +116,17 @@ export function CircleWidget({element, box}: ElementProps) {
     // `name` and `boxesPerBreak` each resolved their own series_id via a duplicated
     // useChannel/useActiveStream/break_get chain in the old pages and rendered nothing without
     // one; the spine already carries the current break, so read series_id straight off it.
+    // A MOB AIO build has no holder series (series_id null) but the break-keyed sources still
+    // answer, so any loaded series-ish source also counts as "there is a series".
     const seriesId = breakObject?.series_id ?? null
+    const hasSeries = !!seriesId || !!series || !!seriesCount || !!boxesPerBreak
     const needsSeries =
         widget === 'name' ||
         widget === 'boxesPerBreak' ||
         widget === 'boxesLeft' ||
         widget === 'chasersLeft'
 
-    if (!config || (needsSeries && !seriesId)) return null
+    if (!config || (needsSeries && !hasSeries)) return null
 
     let value: string | number | null = null
     switch (widget) {

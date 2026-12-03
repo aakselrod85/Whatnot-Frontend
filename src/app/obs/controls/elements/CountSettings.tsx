@@ -19,28 +19,29 @@
 // percentage is channel-wide state (`countSettings`); the used-cards bump/Set editor changes the
 // series' card counts (`seriesCount`, the same source the chasersLeft widget itself reads).
 
-import {useCallback, useEffect, useState} from 'react'
+import {useEffect, useState} from 'react'
 import {getEndpoints, post} from '@/app/lib/backend'
-import type {SeriesWithCount} from '@/app/entity/entities'
+import type {WNBreak} from '@/app/entity/entities'
 import type {DurableCue} from '@/app/obs/layout/schema'
 import {useSettingWrite} from './useSettingWrite'
+import {BUILD_NOTE, useBreakSeries} from './useBreakSeries'
 
 const DELTAS = [1, 2, 3, 4]
 
 export default function CountSettings({
     channelId,
     elementKey,
-    seriesId,
+    activeBreak,
     onFireCue,
 }: {
     channelId: number
     elementKey: string
-    seriesId?: number | null
+    activeBreak?: WNBreak | null
     onFireCue?: (cue: DurableCue) => void
 }) {
     const [showPct, setShowPct] = useState(false)
     const [loaded, setLoaded] = useState(false)
-    const [count, setCount] = useState<SeriesWithCount | null>(null)
+    const {series: count, reload: loadCount, updateSeries, writeError, clearWriteError} = useBreakSeries(activeBreak)
     const [customInput, setCustomInput] = useState('')
     const {save: writeSetting, saving} = useSettingWrite(onFireCue)
 
@@ -52,32 +53,16 @@ export default function CountSettings({
             })
     }, [channelId])
 
-    const loadCount = useCallback(() => {
-        if (!seriesId) {
-            setCount(null)
-            return
-        }
-        post(getEndpoints().series_get_with_count, {id: seriesId})
-            .then((d: SeriesWithCount) => { if (d && !('error' in d)) setCount(d) })
-    }, [seriesId])
-
-    useEffect(() => { loadCount() }, [loadCount])
-
     async function saveShowPct(val: boolean) {
         setShowPct(val)
         await writeSetting('countSettings', () => post(getEndpoints().widget_channel_count_settings_update, {channel_id: channelId, show_percentage: val}))
     }
 
     async function setUsedCards(value: number) {
-        if (!count || !seriesId) return
-        await writeSetting('seriesCount', () => post(getEndpoints().series_update, {
-            id: seriesId,
-            name: count.name,
-            used_cards: value,
-            total_cards: count.total_cards,
-            default_price: count.default_price,
-        }))
-        loadCount()
+        if (!count) return
+        clearWriteError()
+        await writeSetting('seriesCount', () => updateSeries(count, {used_cards: value}))
+        void loadCount()
     }
 
     function bump(delta: number) {
@@ -111,12 +96,14 @@ export default function CountSettings({
                 <label className="form-check-label" htmlFor={inputId}>Show percentage</label>
             </div>
 
-            {!seriesId && <div className="text-secondary small">Active break has no series assigned.</div>}
+            {!count && <div className="text-secondary small">Active break has no series assigned.</div>}
 
-            {seriesId && count && (
+            {count && (
                 <>
                     <div>
-                        <div className="text-secondary small">Used cards</div>
+                        <div className="text-secondary small">
+                            Used cards{count.source === 'build' ? ` (total ${count.total_cards} — ${BUILD_NOTE})` : ''}
+                        </div>
                         <div className="fs-5 fw-bold">{count.used_cards}</div>
                         <div className="d-flex flex-wrap gap-1 mt-1">
                             {DELTAS.map((d) => (
@@ -158,6 +145,7 @@ export default function CountSettings({
                                 Set
                             </button>
                         </div>
+                        {writeError && <div className="text-danger small mt-1">{writeError}</div>}
                     </div>
 
                     <div className="d-flex flex-wrap gap-3">

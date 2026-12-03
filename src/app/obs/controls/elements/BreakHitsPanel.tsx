@@ -13,18 +13,24 @@ import type {BreakHitsResponse, ConfirmHitsResponse, UnresolvedHit} from '@/app/
 // marking cards and confirming refresh the list right away.
 const POLL_MS = 60000
 
-export default function BreakHitsPanel({breakId, title = 'Hits of this break', refreshKey = 0, onConfirmed}: {
+export default function BreakHitsPanel({breakId, title = 'Hits of this break', refreshKey = 0, onConfirmed, onRemoved}: {
     breakId: number
     title?: string
     /** Bump to refetch right away (e.g. after hits were added). */
     refreshKey?: number
     onConfirmed?: () => void
+    /** Called after a hit was removed (its card is back on the board). */
+    onRemoved?: () => void
 }) {
     const [hits, setHits] = useState<BreakHitsResponse | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
     const [confirming, setConfirming] = useState(false)
     const [confirmError, setConfirmError] = useState<string | null>(null)
     const [unresolved, setUnresolved] = useState<UnresolvedHit[]>([])
+    // Two-step remove: the first press on a hit's cross arms it, the second removes the hit.
+    const [removeArmed, setRemoveArmed] = useState<number | null>(null)
+    const [removing, setRemoving] = useState(false)
+    const [removeError, setRemoveError] = useState<string | null>(null)
 
     const load = useCallback(async () => {
         const r = await postChecked<BreakHitsResponse>(getEndpoints().break_hits, {break_id: breakId})
@@ -40,6 +46,8 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
         setHits(null)
         setUnresolved([])
         setConfirmError(null)
+        setRemoveArmed(null)
+        setRemoveError(null)
     }, [breakId])
 
     useEffect(() => {
@@ -62,6 +70,20 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
         load()
     }
 
+    async function remove(hitId: number) {
+        setRemoving(true)
+        setRemoveError(null)
+        const r = await postChecked(getEndpoints().break_hit_remove, {hit_id: hitId})
+        setRemoving(false)
+        setRemoveArmed(null)
+        if (r.error) {
+            setRemoveError(r.error)
+        } else {
+            onRemoved?.()
+        }
+        load()
+    }
+
     const pending = hits?.pending ?? 0
 
     return (
@@ -80,6 +102,7 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
             </div>
             {loadError && <div className="text-danger small mt-1">{loadError}</div>}
             {confirmError && <div className="text-danger small mt-1">{confirmError}</div>}
+            {removeError && <div className="text-danger small mt-1">{removeError}</div>}
             {unresolved.length > 0 && (
                 <div className="small mt-1">
                     <div className="text-warning">Confirmed, but the buyer is not filled for:</div>
@@ -99,6 +122,24 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
                             <span className="flex-grow-1 text-truncate">{h.description}</span>
                             <span className="text-secondary">{h.team}</span>
                             <span className={`badge ${h.status === 'confirmed' ? 'text-bg-success' : 'text-bg-warning'}`}>{h.status}</span>
+                            {h.locked ? (
+                                <span className="text-secondary" title="The buyer is filled, so this hit can no longer be removed">locked</span>
+                            ) : removeArmed === h.id ? (
+                                <>
+                                    <button type="button" className="btn btn-sm btn-danger py-0" disabled={removing} onClick={() => remove(h.id)}>
+                                        {removing ? 'Removing…' : 'Remove hit'}
+                                    </button>
+                                    <button type="button" className="btn btn-sm btn-outline-secondary py-0" disabled={removing} onClick={() => setRemoveArmed(null)}>Cancel</button>
+                                </>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-danger py-0"
+                                    title="Remove this hit: the card goes back on the board"
+                                    aria-label={`Remove hit ${h.description}`}
+                                    onClick={() => { setRemoveError(null); setRemoveArmed(h.id) }}
+                                >✕</button>
+                            )}
                         </div>
                     ))}
                 </div>
