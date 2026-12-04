@@ -45,6 +45,8 @@ export function registryIdOf(element: Element): RegistryId {
             return 'cameraShelf'
         case 'obsToggle':
             return 'obsToggle'
+        case 'poolShowHits':
+            return 'poolShowHits'
         case 'hitSequence':
             return 'hitSequence'
         case 'dimmer':

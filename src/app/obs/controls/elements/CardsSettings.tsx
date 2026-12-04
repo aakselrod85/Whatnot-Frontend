@@ -21,27 +21,17 @@
 // The orientation/show_horizontal_row/show_only_available_teams block below (its own `post()`
 // call) does go through useSettingWrite.ts, pushing a `cardsBoardSettings` refetch on save.
 
-import {useCallback, useEffect, useRef, useState} from 'react'
-import {getEndpoints, post, postChecked} from '@/app/lib/backend'
-import {Photo, WNBreak} from '@/app/entity/entities'
+import {useEffect, useState} from 'react'
+import {getEndpoints, post} from '@/app/lib/backend'
+import {WNBreak} from '@/app/entity/entities'
 import type {DurableCue, Element, TransientCue} from '@/app/obs/layout/schema'
-import {usePhotoBoard} from '@/app/channel/[id]/photos/usePhotoBoard'
-import {splitName, nameFontSize} from '@/app/common/cardName'
-import {TeamIconSrc} from '@/app/common/teams'
 import {
     DEFAULT_MAIN_AREA_HEIGHT_PCT,
     DEFAULT_MAIN_AREA_MAX_CARDS,
 } from '@/app/obs/layout/elements/cards/CardsElement'
 import type {PatchElement} from './ElementBlock'
 import {useSettingWrite} from './useSettingWrite'
-import {usePendingFromLayout} from './usePendingFromLayout'
-import BreakPickPopup from './BreakPickPopup'
-import BreakHitsPanel from './BreakHitsPanel'
-
-const CARD_SIZE_KEY = 'photos-controls-card-size'
-const SORT_KEY = 'photos-controls-sort'
-
-type SortMode = 'price' | 'team'
+import BuildCardGrid from './BuildCardGrid'
 
 // Value/label mapping is the old widgets page's, verbatim — note the two are crossed over there
 // ('list' is labelled "Gallery"), which is preserved deliberately: the stored values drive the
@@ -50,20 +40,6 @@ const ORIENTATIONS: ReadonlyArray<{ value: string; label: string }> = [
     {value: 'list', label: 'Gallery'},
     {value: 'gallery', label: 'Carousel'},
 ]
-
-// How long the pointer must rest on a card before the layout page is told to zoom it. The same
-// 500ms the layout's own hover uses — and it is deliberately HERE rather than there: dwelling on
-// this side means sweeping the pointer across the grid emits nothing at all, instead of a burst of
-// cues the layout would have to sit on.
-const HIGHLIGHT_DWELL_MS = 500
-
-// While a highlight is held, re-send it on this interval. The highlight is a LEASE, not a latch:
-// the layout drops it if the renewals stop (CardsElement's HIGHLIGHT_TTL_MS). Explicit clears do
-// all the real work — this exists for the cases where no clear is ever sent, which is most of the
-// ways a pointer stops hovering something: alt-tabbing away fires no mouseleave at all, and neither
-// does a card being re-rendered out from under the cursor by the photo poll. Without the lease
-// those leave a card zoomed on stream until something else happens to move it.
-const HIGHLIGHT_HEARTBEAT_MS = 1000
 
 export default function CardsSettings({channelId, activeBreak, elementKey, element, onPatchElement, onFireCue, onEmitCue}: {
     channelId: number
@@ -135,304 +111,8 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
         }))
     }
 
-    // ---- card grid (ported from channel/[id]/photos/controls/page.tsx) --------------------------
+    const [unsoldCount, setUnsoldCount] = useState(0)
 
-    const {photos, markSold, refresh} = usePhotoBoard(channelId, true)
-
-    // Build cards (series-to-build-plan.md §11): a click opens the break popup instead of toggling.
-    // `popupCards` is the list the popup will take; null = closed. day_id of a break is its stream.
-    const [popupCards, setPopupCards] = useState<Photo[] | null>(null)
-    const [boxCode, setBoxCode] = useState('')
-    const [boxMessage, setBoxMessage] = useState<string | null>(null)
-    const [hitsRefresh, setHitsRefresh] = useState(0)
-    // A sold build card the host clicked to un-mark; confirmed in the bar above the grid.
-    const [unmark, setUnmark] = useState<Photo | null>(null)
-    const [unmarking, setUnmarking] = useState(false)
-    const [unmarkError, setUnmarkError] = useState<string | null>(null)
-    const streamId = activeBreak?.day_id ?? null
-    const hasBuildCards = photos.some((p) => p.source === 'build')
-
-    function openForCard(photo: Photo) {
-        const code = (photo.box_code ?? '').trim().toLowerCase()
-        const rest = code === '' ? [] : photos.filter((p) =>
-            p.source === 'build' && !p.is_sold && !p.is_deleted && p.id !== photo.id &&
-            (p.box_code ?? '').trim().toLowerCase() === code)
-        setPopupCards([photo, ...rest])
-    }
-
-    function submitBoxCode() {
-        const code = boxCode.trim().toLowerCase()
-        if (code === '') return
-        const found = photos.filter((p) =>
-            p.source === 'build' && !p.is_sold && !p.is_deleted && (p.box_code ?? '').trim().toLowerCase() === code)
-        if (found.length === 0) {
-            setBoxMessage(`No unsold card has box code "${boxCode.trim()}".`)
-            return
-        }
-        setBoxMessage(null)
-        setPopupCards(found)
-    }
-
-    function onHitsAdded() {
-        setPopupCards(null)
-        setBoxCode('')
-        setBoxMessage(null)
-        refresh()
-        setHitsRefresh((n) => n + 1)
-        onFireCue?.({kind: 'photos-changed'})
-    }
-
-    // Pending-sold-cards (pending-sold-cards-plan.md §3): the layout is the single source of
-    // truth for which cards are pending removal — this is read-only, no events poll or tracker of
-    // its own here. `autoShowingId` (cards-auto-show-pending-plan.md §4) is which one, if any, the
-    // layout is currently auto-zooming on stream.
-    const {pending, autoShowingId} = usePendingFromLayout(channelId)
-
-    const [cardSize, setCardSize] = useState(() => {
-        if (typeof localStorage === 'undefined') return 70
-        const stored = localStorage.getItem(CARD_SIZE_KEY)
-        return stored ? parseInt(stored) : 70
-    })
-
-    function updateCardSize(size: number) {
-        setCardSize(size)
-        localStorage.setItem(CARD_SIZE_KEY, String(size))
-    }
-
-    const [sortMode, setSortMode] = useState<SortMode>(() => {
-        if (typeof localStorage === 'undefined') return 'price'
-        return localStorage.getItem(SORT_KEY) === 'team' ? 'team' : 'price'
-    })
-
-    function updateSortMode(mode: SortMode) {
-        setSortMode(mode)
-        localStorage.setItem(SORT_KEY, mode)
-    }
-
-    // Hovering a card here zooms the same card on the layout page — the layout is normally an OBS
-    // browser source with no mouse of its own, so this is the only way to reach that zoom while
-    // live. Goes over the TRANSIENT cue channel (schema.ts's BUS_CUE_EVENT_NAME): no backend write,
-    // no seq bump, nothing persisted — a highlight means nothing a moment after it ends.
-    //
-    // Everything below is built around one asymmetry: raising a highlight is cheap to get wrong,
-    // and failing to drop one is not. A card left zoomed is on stream until someone notices.
-    const dwellRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null)
-    const highlightedRef = useRef<number | null>(null)
-    // Kept in a ref so the callbacks below can be stable (`[]` deps) — the window-level listeners
-    // and the unmount cleanup must not be torn down and re-armed on every parent render.
-    const emitRef = useRef(onEmitCue)
-    emitRef.current = onEmitCue
-
-    const clearDwell = useCallback(() => {
-        if (dwellRef.current) {
-            clearTimeout(dwellRef.current)
-            dwellRef.current = null
-        }
-    }, [])
-
-    const sendHighlight = useCallback((photoId: number | null) => {
-        highlightedRef.current = photoId
-        emitRef.current?.({kind: 'highlight-photo', photoId})
-
-        if (heartbeatRef.current) {
-            clearInterval(heartbeatRef.current)
-            heartbeatRef.current = null
-        }
-        if (photoId !== null) {
-            heartbeatRef.current = setInterval(() => {
-                emitRef.current?.({kind: 'highlight-photo', photoId})
-            }, HIGHLIGHT_HEARTBEAT_MS)
-        }
-    }, [])
-
-    /** Drop whatever is highlighted, if anything. Safe to call unconditionally. */
-    const dropHighlight = useCallback(() => {
-        clearDwell()
-        if (highlightedRef.current !== null) sendHighlight(null)
-    }, [clearDwell, sendHighlight])
-
-    function handleCardEnter(photo: Photo) {
-        clearDwell()
-        dwellRef.current = setTimeout(() => {
-            dwellRef.current = null
-            sendHighlight(photo.id)
-        }, HIGHLIGHT_DWELL_MS)
-    }
-
-    function handleCardLeave(photo: Photo) {
-        clearDwell()
-        // Only clear what this card actually raised: moving between two cards fires the new card's
-        // enter before the old card's leave in some browsers, and clearing unconditionally there
-        // would cancel the highlight that was just sent.
-        if (highlightedRef.current === photo.id) sendHighlight(null)
-    }
-
-    // The cases a per-card mouseleave never covers. Alt-tabbing (or clicking into OBS) with the
-    // pointer still resting on a card fires no leave at all — the pointer has not moved, so as far
-    // as the DOM is concerned it is still hovering. Same for a card unmounting under the cursor
-    // when the photo poll returns a changed list.
-    useEffect(() => {
-        function onHidden() {
-            if (document.visibilityState === 'hidden') dropHighlight()
-        }
-        window.addEventListener('blur', dropHighlight)
-        document.addEventListener('visibilitychange', onHidden)
-        return () => {
-            window.removeEventListener('blur', dropHighlight)
-            document.removeEventListener('visibilitychange', onHidden)
-        }
-    }, [dropHighlight])
-
-    // Unmount (the block is folded, the stage changes, the page navigates away) must not leave a
-    // card stuck zoomed on stream either.
-    useEffect(() => {
-        return () => {
-            clearDwell()
-            if (heartbeatRef.current) clearInterval(heartbeatRef.current)
-            if (highlightedRef.current !== null) {
-                emitRef.current?.({kind: 'highlight-photo', photoId: null})
-            }
-        }
-    }, [clearDwell])
-
-    // A removed hit puts its card back on the board: refresh the grid, the hits strip and OBS.
-    function afterHitRemoved() {
-        refresh()
-        setHitsRefresh((n) => n + 1)
-        onFireCue?.({kind: 'photos-changed'})
-    }
-
-    async function confirmUnmark() {
-        if (!unmark || unmark.hit_id === undefined) return
-        setUnmarking(true)
-        setUnmarkError(null)
-        const r = await postChecked(getEndpoints().break_hit_remove, {hit_id: unmark.hit_id})
-        setUnmarking(false)
-        setUnmark(null)
-        if (r.error) setUnmarkError(r.error)
-        afterHitRemoved()
-    }
-
-    function handleMarkSold(photo: Photo) {
-        if (photo.source === 'build') {
-            if (!photo.is_sold) {
-                if (streamId !== null) openForCard(photo)
-            } else if (photo.hit_id !== undefined) {
-                // Un-marking is a separate, confirmed step (the bar above the grid), never a toggle.
-                setUnmarkError(photo.hit_locked ? `"${photo.name || 'This card'}" already has its buyer, so it can't be un-marked.` : null)
-                setUnmark(photo.hit_locked ? null : photo)
-            }
-            return
-        }
-        markSold(photo.id, !photo.is_sold)
-        // The board's photo_board poll is 120s (useLayoutData.tsx) — without this cue a mark-sold
-        // here would take up to two minutes to reach the OBS board.
-        onFireCue?.({kind: 'photos-changed'})
-    }
-
-    const byPriceDesc = (a: Photo, b: Photo) => b.price - a.price
-    // Team name A→Z, most expensive first within a team.
-    const byTeamThenPrice = (a: Photo, b: Photo) =>
-        (a.team || '').localeCompare(b.team || '') || byPriceDesc(a, b)
-    const sorter = sortMode === 'team' ? byTeamThenPrice : byPriceDesc
-    // Pending cards sort to the front so they're easy to find (pending-sold-cards-plan.md §3).
-    const pendingFirst = (a: Photo, b: Photo) => {
-        const ap = pending.has(a.id) ? 0 : 1
-        const bp = pending.has(b.id) ? 0 : 1
-        return ap - bp || sorter(a, b)
-    }
-    const unsold = photos.filter((p) => !p.is_sold && !p.is_deleted).sort(pendingFirst)
-    const sold   = photos.filter((p) =>  p.is_sold && !p.is_deleted).sort(sorter)
-    const pendingUnsold = unsold.filter((p) => pending.has(p.id))
-
-    // Fits the name inside the card width, capped at 3x the base size.
-    function cardNameFontSize(lines: string[]): number {
-        return nameFontSize(lines, cardSize - 6, Math.max(10, cardSize * 0.12) * 3)
-    }
-
-    function renderCard(photo: Photo) {
-        const nameLines = splitName(photo.name || '—')
-        const isPending = pending.has(photo.id)
-        // cards-auto-show-pending-plan.md §4: the card the layout is currently auto-zooming gets a
-        // clear solid outline (distinct from the pending tint on the name band above) so the
-        // operator immediately sees which one to hover to hold it past its 10s.
-        const isAutoShowing = autoShowingId === photo.id
-        return (
-            <div key={photo.id}
-                 onMouseEnter={() => handleCardEnter(photo)}
-                 onMouseLeave={() => handleCardLeave(photo)}
-                 style={{
-                width: `${cardSize}px`,
-                flexShrink: 0,
-                padding: '3px',
-                background: 'rgba(255,255,255,0.08)',
-                border: isAutoShowing ? '2px solid #22c55e' : '1px solid rgba(255,255,255,0.35)',
-                borderRadius: '4px',
-            }}>
-                <div style={{
-                    fontSize: `${cardNameFontSize(nameLines)}px`,
-                    lineHeight: 1.2,
-                    textAlign: 'center',
-                    whiteSpace: 'nowrap',
-                    marginBottom: '2px',
-                    ...(isPending ? {background: 'rgba(255, 196, 0, 0.55)', borderRadius: '3px'} : {}),
-                }}>
-                    {nameLines.map((line, i) => <div key={i}>{line}</div>)}
-                </div>
-                <div
-                    className="position-relative"
-                    style={{cursor: 'pointer'}}
-                    onClick={() => handleMarkSold(photo)}
-                >
-                    <img
-                        src={photo.url}
-                        alt={photo.name || 'card'}
-                        style={{
-                            width: '100%',
-                            height: 'auto',
-                            display: 'block',
-                            borderRadius: '2px',
-                            opacity: photo.is_sold ? 0.4 : 1,
-                        }}
-                    />
-                    {photo.is_sold && (
-                        <div style={{
-                            position: 'absolute', inset: 0,
-                            background: 'rgba(128,128,128,0.4)',
-                            pointerEvents: 'none',
-                        }} />
-                    )}
-                    {photo.is_sold && photo.source === 'build' && photo.hit_break_number !== undefined && (
-                        <div style={{
-                            position: 'absolute', top: '2px', right: '2px',
-                            background: '#000', color: '#fff', borderRadius: '2px',
-                            padding: '0 3px', fontSize: '11px', pointerEvents: 'none',
-                        }}>Break {photo.hit_break_number}</div>
-                    )}
-                    {photo.team && (
-                        <img
-                            src={TeamIconSrc(photo.team)}
-                            alt={photo.team}
-                            title={photo.team}
-                            style={{
-                                position: 'absolute', bottom: '2px', left: '2px',
-                                // A third of the card's rendered height — the image box is this
-                                // element's positioning parent, so percentages track the photo
-                                // whatever its aspect ratio.
-                                height: '33%', width: 'auto', maxWidth: '100%',
-                                objectFit: 'contain',
-                                pointerEvents: 'none',
-                                background: '#000',
-                                borderRadius: '2px',
-                                padding: '1px',
-                            }}
-                        />
-                    )}
-                </div>
-            </div>
-        )
-    }
 
     const horizontalId = `ctl-showHorizontalRowCheck-${elementKey}`
     const onlyAvailableId = `ctl-showOnlyAvailableTeamsCheck-${elementKey}`
@@ -555,111 +235,22 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
                     <span className="text-nowrap small">cards (0 = off)</span>
                 </div>
                 <span className="text-secondary small">
-                    Unsold now: {unsold.length}{showOnlyAvailableTeams ? ' (approx.)' : ''} →{' '}
-                    {mainAreaMaxCards > 0 && unsold.length <= mainAreaMaxCards ? 'main area' : 'full box'}
+                    Unsold now: {unsoldCount}{showOnlyAvailableTeams ? ' (approx.)' : ''} →{' '}
+                    {mainAreaMaxCards > 0 && unsoldCount <= mainAreaMaxCards ? 'main area' : 'full box'}
                 </span>
             </div>
 
             <hr/>
 
-            {hasBuildCards && (
-                <div className="mb-2">
-                    {/* Box codes are optional: the form only shows when some card on the board has one. */}
-                    <form hidden={!photos.some((p) => (p.box_code ?? '').trim() !== '')} className="d-flex align-items-center gap-2 mb-2" onSubmit={(e) => { e.preventDefault(); submitBoxCode() }}>
-                        <label className="form-label mb-0 small text-nowrap" htmlFor={`ctl-boxCode-${elementKey}`}>Box code</label>
-                        <input
-                            id={`ctl-boxCode-${elementKey}`}
-                            type="text"
-                            className="form-control form-control-sm"
-                            style={{width: '110px'}}
-                            value={boxCode}
-                            onChange={(e) => { setBoxCode(e.target.value); setBoxMessage(null) }}
-                        />
-                        <button type="submit" className="btn btn-sm btn-primary" disabled={boxCode.trim() === '' || streamId === null}>Take box</button>
-                        {boxMessage && <span className="text-danger small">{boxMessage}</span>}
-                    </form>
-                    {activeBreak && (
-                        <BreakHitsPanel
-                            breakId={activeBreak.id}
-                            refreshKey={hitsRefresh}
-                            onConfirmed={() => { setHitsRefresh((n) => n + 1) }}
-                            onRemoved={afterHitRemoved}
-                        />
-                    )}
-                    {unmark && (
-                        <div className="alert alert-warning d-flex align-items-center gap-2 py-1 px-2 mb-2 small">
-                            <span className="flex-grow-1">
-                                Un-mark &quot;{unmark.name || 'card'}&quot;
-                                {unmark.hit_break_number !== undefined ? ` (Break ${unmark.hit_break_number}, ${unmark.hit_status})` : ''}?
-                                {' '}Its hit is removed and the card goes back on the board.
-                            </span>
-                            <button type="button" className="btn btn-sm btn-danger" disabled={unmarking} onClick={confirmUnmark}>
-                                {unmarking ? 'Un-marking…' : 'Un-mark'}
-                            </button>
-                            <button type="button" className="btn btn-sm btn-outline-secondary" disabled={unmarking} onClick={() => setUnmark(null)}>Cancel</button>
-                        </div>
-                    )}
-                    {unmarkError && <div className="text-danger small mb-2">{unmarkError}</div>}
-                </div>
-            )}
-
-            <div className="d-flex align-items-center gap-4 mb-2 flex-wrap">
-                <div className="d-flex align-items-center gap-3" style={{width: '260px'}}>
-                    <label className="text-nowrap small">Size: {cardSize}px</label>
-                    <input
-                        type="range"
-                        className="form-range"
-                        min={40}
-                        max={500}
-                        value={cardSize}
-                        onChange={(e) => updateCardSize(parseInt(e.target.value))}
-                    />
-                </div>
-                <div className="d-flex align-items-center gap-2">
-                    <span className="text-nowrap small">Sort:</span>
-                    <div className="btn-group btn-group-sm" role="group" aria-label="Sort cards">
-                        <button
-                            type="button"
-                            className={`btn ${sortMode === 'price' ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => updateSortMode('price')}
-                        >Price</button>
-                        <button
-                            type="button"
-                            className={`btn ${sortMode === 'team' ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => updateSortMode('team')}
-                        >Team</button>
-                    </div>
-                </div>
-            </div>
-            {/* Grid-level leave as well as per-card: moving the pointer out of the grid in one
-                fast motion, or off the edge of the window, can leave the last card's own leave
-                unfired. */}
-            {/* While the layout reports pending cards, the grid shows ONLY those, centred — the
-                operator's one job at that moment is to hover them (zoom on stream = acknowledge),
-                and every other card is noise. The full grid comes back as soon as the pending set
-                empties (acknowledged, timed out, or the layout's heartbeat goes stale). Pending ids
-                not in the unsold list (e.g. just marked sold) don't count. */}
-            <div onMouseLeave={dropHighlight}
-                 style={{
-                     display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center',
-                     ...(pendingUnsold.length > 0 ? {justifyContent: 'center'} : {}),
-                 }}>
-                {pendingUnsold.length > 0
-                    ? pendingUnsold.map((p) => renderCard(p))
-                    : <>
-                        {unsold.map((p) => renderCard(p))}
-                        {sold.map((p) => renderCard(p))}
-                    </>}
-            </div>
-            {popupCards && streamId !== null && (
-                <BreakPickPopup
-                    streamId={streamId}
-                    activeBreakId={activeBreak?.id ?? null}
-                    cards={popupCards}
-                    onDone={onHitsAdded}
-                    onCancel={() => setPopupCards(null)}
-                />
-            )}
+            <BuildCardGrid
+                channelId={channelId}
+                activeBreak={activeBreak}
+                elementKey={elementKey}
+                onFireCue={onFireCue}
+                onEmitCue={onEmitCue}
+                showHitsPanel
+                onUnsoldCount={setUnsoldCount}
+            />
         </div>
     )
 }

@@ -41,6 +41,7 @@ import { TICKER_PRELOAD } from './elements/ticker/assets'
 import { CameraShelfElement } from './elements/camera-shelf/CameraShelfElement'
 import { SHELF_ASSETS, SHELF_PRELOAD } from './elements/camera-shelf/assets'
 import { ObsToggleElement } from './elements/obs-toggle/ObsToggleElement'
+import { PoolShowHitsElement } from './elements/pool-show-hits/PoolShowHitsElement'
 import { mountObsToggle } from './elements/obs-toggle/mount'
 import { HitSequenceElement } from './elements/hit-sequence/HitSequenceElement'
 import { DimmerElement } from './elements/dimmer/DimmerElement'
@@ -89,6 +90,7 @@ export type RegistryId =
     | 'ticker'
     | 'cameraShelf'
     | 'obsToggle'
+    | 'poolShowHits'
     | 'hitSequence'
     | 'dimmer'
     | 'teamBreakdown'
@@ -782,6 +784,21 @@ export const REGISTRY: Record<RegistryId, RegistryEntry> = {
         // `mount` — see stageHooks.ts/controls/useStageHooks.ts for the mechanism.
         mount: mountObsToggle,
     },
+    // pool-show-hits-plan.md: controls-only block, draws nothing on the layout, no stage hook.
+    poolShowHits: {
+        id: 'poolShowHits',
+        kind: 'poolShowHits',
+        label: 'Pool show hits',
+        singleton: true,
+        singletonGroup: 'poolShowHits',
+        defaultBox: FULL_BOX, // irrelevant: boxless
+        preload: [],
+        component: PoolShowHitsElement,
+        available: true,
+        hasBox: false,
+        wideBlock: true,
+        reactsTo: [],
+    },
     // hit-sequence-plan.md §1/§3.2: boxless, invisible except while a sequence plays. Not a singleton
     // (several sequences may target different boards) but with its own group so `singleton: false`
     // alone is what allows that.
@@ -949,6 +966,8 @@ export function makeElement(registryId: RegistryId): Element {
             // sources left unset — the caller (controls' ElementsPanel/ObsToggleSettings) adds
             // entries after placement, same "empty until edited" convention as `text`/`imageBox`.
             return { kind: 'obsToggle', placements }
+        case 'poolShowHits':
+            return { kind: 'poolShowHits', placements }
         case 'hitSequence':
             // steps left unset — an empty list just reveals hits immediately (hit-sequence-plan.md §3.2).
             return { kind: 'hitSequence', placements }

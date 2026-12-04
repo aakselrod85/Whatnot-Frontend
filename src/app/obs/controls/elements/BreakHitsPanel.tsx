@@ -7,6 +7,7 @@
 
 import {useCallback, useEffect, useState} from 'react'
 import {getEndpoints, postChecked} from '@/app/lib/backend'
+import {HITS_CHANGED_EVENT, notifyHitsChanged} from './hitsEvent'
 import type {BreakHitsResponse, ConfirmHitsResponse, UnresolvedHit} from '@/app/entity/entities'
 
 // Hits are almost never changed from MOB AIO during a show, so a slow background poll is enough;
@@ -56,6 +57,12 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
         return () => clearInterval(id)
     }, [load, refreshKey])
 
+    // Another block (BuildCardGrid) added/removed a hit: reload only, never dispatch from here.
+    useEffect(() => {
+        window.addEventListener(HITS_CHANGED_EVENT, load)
+        return () => window.removeEventListener(HITS_CHANGED_EVENT, load)
+    }, [load])
+
     async function confirm() {
         setConfirming(true)
         setConfirmError(null)
@@ -80,6 +87,8 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
             setRemoveError(r.error)
         } else {
             onRemoved?.()
+            // Other blocks (the side-card grid, a second card grid) follow; our own listener reloads too.
+            notifyHitsChanged()
         }
         load()
     }
@@ -120,9 +129,24 @@ export default function BreakHitsPanel({breakId, title = 'Hits of this break', r
                                 <img src={h.url} alt="" style={{height: '32px', width: 'auto', borderRadius: '2px'}}/>
                             )}
                             <span className="flex-grow-1 text-truncate">{h.description}</span>
-                            <span className="text-secondary">{h.team}</span>
+                            {/* A side-card hit (manual, made for a spot on this page) gets its cross to the
+                                left of the team; it removes at once, no arming. */}
+                            {h.source === 'manual' && h.spot_id != null && (
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-danger py-0"
+                                    title="Remove this side-card hit"
+                                    aria-label={`Remove hit ${h.description}`}
+                                    disabled={removing}
+                                    onClick={() => { setRemoveError(null); remove(h.id) }}
+                                >✕</button>
+                            )}
+                            <span className="text-secondary">{h.team || h.username}</span>
                             <span className={`badge ${h.status === 'confirmed' ? 'text-bg-success' : 'text-bg-warning'}`}>{h.status}</span>
-                            {h.locked ? (
+                            {h.source === 'manual' ? (
+                                h.spot_id != null ? null :
+                                <span className="text-secondary" title="A side-card hit or one typed in MOB AIO: remove it on the show's page there">MOB AIO</span>
+                            ) : h.locked ? (
                                 <span className="text-secondary" title="The buyer is filled, so this hit can no longer be removed">locked</span>
                             ) : removeArmed === h.id ? (
                                 <>

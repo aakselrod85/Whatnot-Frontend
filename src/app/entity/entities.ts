@@ -138,6 +138,12 @@ export interface BoardHitRow {
     status: 'pending' | 'confirmed'
     /** Buyer filled: the hit can no longer be removed. */
     locked?: boolean
+    /** 'manual' = a side-card hit or one typed in MOB AIO: listed only, removed in MOB AIO. */
+    source?: 'board' | 'manual'
+    /** The buyer, when one is set. */
+    username?: string
+    /** The spot of a side-card hit (manual + spot_id = made on the controls page, removable there). */
+    spot_id?: number | null
 }
 
 export interface BreakHitsResponse {

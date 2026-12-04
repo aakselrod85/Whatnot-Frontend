@@ -38,6 +38,7 @@ import RipsSceneSettings from './RipsSceneSettings'
 import TickerSettings from './TickerSettings'
 import CameraShelfSettings from './CameraShelfSettings'
 import ObsToggleSettings from './ObsToggleSettings'
+import PoolShowHitsSettings from './PoolShowHitsSettings'
 import HitSequenceSettings from './HitSequenceSettings'
 import DimmerSettings from './DimmerSettings'
 import TeamBreakdownSettings from './TeamBreakdownSettings'
@@ -191,6 +192,9 @@ const SETTINGS_PANELS = {
             obs={obs}
             isConnected={isConnected}
         />
+    ),
+    poolShowHits: ({channelId, activeBreak, elementKey, onFireCue, onEmitCue}) => (
+        <PoolShowHitsSettings channelId={channelId} activeBreak={activeBreak} elementKey={elementKey} onFireCue={onFireCue} onEmitCue={onEmitCue}/>
     ),
     obsToggle: ({elementKey, element, onPatchElement, obs, isConnected}) => (
         <ObsToggleSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement} obs={obs} isConnected={isConnected}/>

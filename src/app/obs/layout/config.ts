@@ -993,6 +993,11 @@ function validateObsToggleFields(key: string, rawEl: Record<string, unknown>): s
     return errors
 }
 
+function validatePoolShowHitsKind({ key, rawEl, stages }: KindValidatorCtx): { errors: string[]; regId?: RegistryId } {
+    const regId: RegistryId = 'poolShowHits'
+    return { errors: validatePlacements(key, rawEl.placements, regId, stages), regId }
+}
+
 function validateObsToggleKind({ key, rawEl, stages }: KindValidatorCtx): { errors: string[]; regId?: RegistryId } {
     const regId: RegistryId = 'obsToggle'
     return {
@@ -1174,6 +1179,7 @@ const KIND_VALIDATORS = {
     ticker: validateTickerKind,
     cameraShelf: validateCameraShelfKind,
     obsToggle: validateObsToggleKind,
+    poolShowHits: validatePoolShowHitsKind,
     hitSequence: validateHitSequenceKind,
     dimmer: validateDimmerKind,
     teamBreakdown: validateTeamBreakdownKind,

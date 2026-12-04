@@ -85,6 +85,7 @@ export function getEndpoints()  {
         break_price_ranges:             "/api/break/price_ranges",
         break_confirm_hits:    "/api/break/confirm_hits",
         break_hit_remove:      "/api/break/hit/remove",
+        break_spot_hit:        "/api/break/spot_hit",
         stream_fill_hit_buyers: "/api/stream/fill_hit_buyers",
 
         break_set_series:      "/api/break/set_series",

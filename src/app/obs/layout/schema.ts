@@ -48,6 +48,7 @@ export type ElementKind =
     | 'ticker'
     | 'cameraShelf'
     | 'obsToggle'
+    | 'poolShowHits'
     | 'hitSequence'
     | 'dimmer'
     | 'teamBreakdown'
@@ -574,6 +575,14 @@ export type Element = (
     // every listed source when a stage containing this element is entered, and disables them all
     // when such a stage is left for one that does not contain it. Not in MIRRORABLE_KINDS — a
     // mirror would just duplicate the same toggle with no visual meaning.
+    // Controls-only block (pool-show-hits-plan.md): chaser-card grid / side-card team buttons on
+    // /obs/controls. Renders nothing on the layout; boxless. Not in MIRRORABLE_KINDS.
+    | {
+          kind: 'poolShowHits'
+          placements: Partial<Record<PlacementKey, Box>>
+          z?: number
+          reactions?: Reactions
+      }
     | {
           kind: 'obsToggle'
           // OBS scene item (source) names this element enables when a stage containing it is

@@ -10,10 +10,14 @@ import {getEndpoints, post, postChecked} from '@/app/lib/backend'
 import {sortBreaksById} from '@/app/common/breaks'
 import type {Photo, WNBreak} from '@/app/entity/entities'
 
-export default function BreakPickPopup({streamId, activeBreakId, cards, onDone, onCancel}: {
+export default function BreakPickPopup({streamId, activeBreakId, cards, subject, onPick, onDone, onCancel}: {
     streamId: number
     activeBreakId: number | null
     cards: Photo[]
+    /** Side-card use (SideCardTeams): no cards, this line says what is being recorded instead. */
+    subject?: string
+    /** Side-card use: called with the picked break in place of the board_hit post; returns an error text or null. */
+    onPick?: (breakId: number) => Promise<string | null>
     onDone: () => void
     onCancel: () => void
 }) {
@@ -38,14 +42,20 @@ export default function BreakPickPopup({streamId, activeBreakId, cards, onDone, 
         return () => { alive = false }
     }, [streamId])
 
-    async function submit() {
-        if (selected === null || submitting || cards.length === 0) return
+    // breakId: the double click passes the clicked break because setSelected has not landed yet.
+    const nothing = !onPick && cards.length === 0
+
+    async function submit(breakId?: number) {
+        const target = breakId ?? selected
+        if (target === null || submitting || nothing) return
         setSubmitting(true)
         setError(null)
-        const r = await postChecked(getEndpoints().board_hit, {break_id: selected, item_ids: cards.map((c) => c.id)})
+        const err = onPick
+            ? await onPick(target)
+            : (await postChecked(getEndpoints().board_hit, {break_id: target, item_ids: cards.map((c) => c.id)})).error
         setSubmitting(false)
-        if (r.error) {
-            setError(r.error)
+        if (err) {
+            setError(err)
             return
         }
         onDone()
@@ -72,10 +82,12 @@ export default function BreakPickPopup({streamId, activeBreakId, cards, onDone, 
                     <button type="button" className="ctl-gallery-close" aria-label="Close" onClick={onCancel}>×</button>
                 </div>
                 <div className="ctl-gallery-body">
-                    <div className="small mb-1">Cards that will be taken ({cards.length}):</div>
-                    <ul className="small mb-2">
-                        {cards.map((c) => <li key={c.id}>{c.name || '—'}{c.team ? ` · ${c.team}` : ''}</li>)}
-                    </ul>
+                    {subject !== undefined ? <div className="small mb-2">{subject}</div> : <>
+                        <div className="small mb-1">Cards that will be taken ({cards.length}):</div>
+                        <ul className="small mb-2">
+                            {cards.map((c) => <li key={c.id}>{c.name || '—'}{c.team ? ` · ${c.team}` : ''}</li>)}
+                        </ul>
+                    </>}
                     {breaks === null && <div className="text-secondary">Loading…</div>}
                     {breaks !== null && (
                         <div className="list-group mb-2">
@@ -85,7 +97,7 @@ export default function BreakPickPopup({streamId, activeBreakId, cards, onDone, 
                                     type="button"
                                     className={`list-group-item list-group-item-action d-flex align-items-center${selected === b.id ? ' active' : ''}`}
                                     onClick={() => setSelected(b.id)}
-                                    onDoubleClick={() => { setSelected(b.id); submit() }}
+                                    onDoubleClick={() => { setSelected(b.id); submit(b.id) }}
                                 >
                                     <span>{b.name}</span>
                                     {b.id === activeBreakId && <span className="badge text-bg-info ms-auto">current</span>}
@@ -95,7 +107,7 @@ export default function BreakPickPopup({streamId, activeBreakId, cards, onDone, 
                     )}
                     {error && <div className="text-danger mb-2">{error}</div>}
                     <div className="d-flex gap-2">
-                        <button type="button" className="btn btn-primary" disabled={selected === null || submitting || cards.length === 0} onClick={submit}>
+                        <button type="button" className="btn btn-primary" disabled={selected === null || submitting || nothing} onClick={() => submit()}>
                             {submitting ? 'Saving…' : 'Confirm'}
                         </button>
                         <button type="button" className="btn btn-outline-secondary" onClick={onCancel}>Cancel</button>
