@@ -32,6 +32,7 @@ import {
 import type {PatchElement} from './ElementBlock'
 import {useSettingWrite} from './useSettingWrite'
 import BuildCardGrid from './BuildCardGrid'
+import EditCardsInMorLink from './EditCardsInMorLink'
 
 // Value/label mapping is the old widgets page's, verbatim — note the two are crossed over there
 // ('list' is labelled "Gallery"), which is preserved deliberately: the stored values drive the
@@ -242,6 +243,7 @@ export default function CardsSettings({channelId, activeBreak, elementKey, eleme
 
             <hr/>
 
+            {activeBreak && <div className="mb-2"><EditCardsInMorLink breakId={activeBreak.id}/></div>}
             <BuildCardGrid
                 channelId={channelId}
                 activeBreak={activeBreak}

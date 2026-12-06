@@ -337,24 +337,36 @@ export default function BuildCardGrid({channelId, activeBreak, elementKey, onFir
                             padding: '0 3px', fontSize: '11px', pointerEvents: 'none',
                         }}>Break {photo.hit_break_number}</div>
                     )}
-                    {photo.team && (
-                        <img
-                            src={TeamIconSrc(photo.team)}
-                            alt={photo.team}
-                            title={photo.team}
-                            style={{
-                                position: 'absolute', bottom: '2px', left: '2px',
-                                // A third of the card's rendered height — the image box is this
-                                // element's positioning parent, so percentages track the photo
-                                // whatever its aspect ratio.
-                                height: '33%', width: 'auto', maxWidth: '100%',
-                                objectFit: 'contain',
-                                pointerEvents: 'none',
-                                background: '#000',
-                                borderRadius: '2px',
-                                padding: '1px',
-                            }}
-                        />
+                    {(photo.team || photo.price > 0) && (
+                        // Team icon and price share one strip along the bottom of the card, from its
+                        // left edge to its right edge. A third of the card's rendered height: the
+                        // image box is the positioning parent, so the percentage tracks the photo
+                        // whatever its aspect ratio.
+                        <div style={{
+                            position: 'absolute', bottom: '2px', left: '2px', right: '2px',
+                            height: '33%',
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px',
+                            background: '#000',
+                            borderRadius: '2px',
+                            padding: '1px 4px 1px 1px',
+                            pointerEvents: 'none',
+                            overflow: 'hidden',
+                        }}>
+                            {photo.team ? (
+                                <img
+                                    src={TeamIconSrc(photo.team)}
+                                    alt={photo.team}
+                                    title={photo.team}
+                                    style={{height: '100%', width: 'auto', minWidth: 0, flexShrink: 1, objectFit: 'contain'}}
+                                />
+                            ) : <span/>}
+                            {photo.price > 0 && (
+                                <span style={{
+                                    color: '#fff', fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1,
+                                    fontSize: `${Math.max(10, Math.round(cardSize * 0.16))}px`,
+                                }}>${Math.round(photo.price)}</span>
+                            )}
+                        </div>
                     )}
                 </div>
             </div>

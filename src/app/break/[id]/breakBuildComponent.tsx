@@ -2,6 +2,7 @@
 
 import React, {FC, useEffect, useState} from "react";
 import {getEndpoints, postChecked} from "@/app/lib/backend";
+import {MobAioLink} from "@/app/component/mobAioLink";
 
 // What the break gets from the planned show attached to its show in MOB AIO (see series-to-build-plan.md).
 interface BreakBuild {
@@ -48,6 +49,7 @@ export const BreakBuildComponent: FC<{breakId: number}> = ({breakId}) => {
                     {build.cards > 0
                         ? <span className="text-muted small">The cards board uses these cards, not the series.</span>
                         : <span className="text-muted small">No scanned cards for this break; the cards board uses the series.</span>}
+                    <MobAioLink path={`/planned-shows/${build.planned_show_id}`} label="Edit cards in MOR"/>
                 </div>
             )}
         </div>
