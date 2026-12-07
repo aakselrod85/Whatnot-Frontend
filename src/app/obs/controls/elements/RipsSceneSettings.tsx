@@ -5,9 +5,21 @@
 // for `turf`/`patch`. Goes through `onPatchElement` (layout config, which already pushes to OBS), so
 // there is no `useSettingWrite` here. Apply only checks "valid JSON object"; the component's
 // mergeRecipe() copes with anything odd.
+//
+// The Theme select on top switches the whole box between the original Olympus scene and the
+// Christmas one. It only writes `theme`; the Olympus `recipe` stays stored while Christmas is on
+// (and the Christmas options stay stored while Olympus is on), so switching back is lossless.
 
 import type {Element} from '@/app/obs/layout/schema'
 import {DEFAULT_RIPS_RECIPE} from '@/app/obs/rips_scene/recipe'
+import {
+    DEFAULT_CHRISTMAS,
+    mergeChristmas,
+    readTheme,
+    XM_HOLDS,
+    XM_WEATHERS,
+    type ChristmasRecipe,
+} from '@/app/obs/rips_scene/christmas/recipe'
 import type {PatchElement} from './ElementBlock'
 import {JsonField, isCustomBlob} from './JsonField'
 
@@ -17,34 +29,137 @@ type Props = {
     onPatchElement: PatchElement
 }
 
+const HOLD_LABEL: Record<(typeof XM_HOLDS)[number], string> = {
+    cycle: 'Day and night cycle',
+    noon: 'Always midday',
+    dusk: 'Always sunset',
+    night: 'Always night (fires and lights on)',
+}
+const WEATHER_LABEL: Record<(typeof XM_WEATHERS)[number], string> = {
+    auto: 'Changing (built-in forecast)',
+    clear: 'Always clear',
+    cloudy: 'Always light cloud',
+    snow: 'Always snowing',
+}
+const TOGGLES: Array<[keyof ChristmasRecipe, string]> = [
+    ['snow', 'Snow'],
+    ['clouds', 'Clouds'],
+    ['mist', 'Low mist'],
+    ['aurora', 'Northern lights'],
+    ['banners', 'Banner sway'],
+    ['sparks', 'Fire sparks'],
+    ['smoke', 'Smoke'],
+    ['lights', 'Christmas lights'],
+]
+
 export default function RipsSceneSettings({elementKey, element, onPatchElement}: Props) {
     if (element.kind !== 'ripsScene') return null
 
+    const theme = readTheme(element.theme)
+    const xm = mergeChristmas(element.christmas)
+    const setXm = (patch: Partial<ChristmasRecipe>) => onPatchElement(elementKey, {christmas: {...xm, ...patch}})
+    const id = (name: string) => `rps-${name}-${elementKey}`
+
     return (
         <div>
-            <details className="mb-2">
-                <summary className="small">
-                    Scene recipe ({isCustomBlob(element.recipe, DEFAULT_RIPS_RECIPE) ? 'custom' : 'default'})
-                </summary>
-                <JsonField
-                    label="Scene recipe (JSON)"
-                    value={element.recipe}
-                    defaultValue={DEFAULT_RIPS_RECIPE}
-                    onApply={(parsed) => onPatchElement(elementKey, {recipe: parsed})}
-                />
-            </details>
-            <div className="d-flex align-items-center gap-3">
-                <a className="small" href="/obs/setup/rips_scene" target="_blank" rel="noreferrer">
-                    Open setup page
-                </a>
-                <button
-                    type="button"
-                    className="btn btn-sm btn-outline-secondary"
-                    onClick={() => onPatchElement(elementKey, {recipe: undefined})}
+            <div className="d-flex align-items-center gap-2 mb-2">
+                <label className="small mb-0" htmlFor={id('theme')}>Theme</label>
+                <select
+                    id={id('theme')}
+                    className="form-select form-select-sm w-auto"
+                    value={theme}
+                    onChange={(e) => onPatchElement(elementKey, {theme: e.target.value === 'christmas' ? 'christmas' : undefined})}
                 >
-                    Reset to default
-                </button>
+                    <option value="olympus">Olympus (original)</option>
+                    <option value="christmas">Christmas — North Pole</option>
+                </select>
             </div>
+
+            {theme === 'christmas' ? (
+                <div>
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <label className="small mb-0" htmlFor={id('hold')}>Time</label>
+                        <select id={id('hold')} className="form-select form-select-sm w-auto" value={xm.hold} onChange={(e) => setXm({hold: e.target.value as ChristmasRecipe['hold']})}>
+                            {XM_HOLDS.map((v) => <option key={v} value={v}>{HOLD_LABEL[v]}</option>)}
+                        </select>
+                        <label className="small mb-0" htmlFor={id('day')}>One day lasts (min)</label>
+                        <input
+                            id={id('day')}
+                            type="number"
+                            className="form-control form-control-sm"
+                            style={{width: 80}}
+                            min={1}
+                            max={720}
+                            value={xm.dayMinutes}
+                            disabled={xm.hold !== 'cycle'}
+                            onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 1) setXm({dayMinutes: v}) }}
+                        />
+                    </div>
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <label className="small mb-0" htmlFor={id('weather')}>Weather</label>
+                        <select id={id('weather')} className="form-select form-select-sm w-auto" value={xm.weather} onChange={(e) => setXm({weather: e.target.value as ChristmasRecipe['weather']})}>
+                            {XM_WEATHERS.map((v) => <option key={v} value={v}>{WEATHER_LABEL[v]}</option>)}
+                        </select>
+                    </div>
+                    <div className="form-check mb-1">
+                        <input id={id('calm')} type="checkbox" className="form-check-input" checked={xm.calm} onChange={(e) => setXm({calm: e.target.checked})}/>
+                        <label className="form-check-label small" htmlFor={id('calm')}>
+                            Calm mode — least motion (no snow or sparks, still banners, slow clouds). Use if the stream looks blocky.
+                        </label>
+                    </div>
+                    <div className="d-flex flex-wrap gap-3 mb-2">
+                        {TOGGLES.map(([key, label]) => (
+                            <div className="form-check" key={key}>
+                                <input id={id(key)} type="checkbox" className="form-check-input" checked={xm[key] as boolean} onChange={(e) => setXm({[key]: e.target.checked})}/>
+                                <label className="form-check-label small" htmlFor={id(key)}>{label}</label>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="d-flex align-items-center gap-3">
+                        <a className="small" href="/obs/setup/rips_christmas" target="_blank" rel="noreferrer">
+                            Open preview page
+                        </a>
+                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onPatchElement(elementKey, {christmas: undefined})}>
+                            Reset Christmas options
+                        </button>
+                    </div>
+                    <details className="mt-2">
+                        <summary className="small">Christmas options ({isCustomBlob(element.christmas, DEFAULT_CHRISTMAS) ? 'custom' : 'default'})</summary>
+                        <JsonField
+                            label="Christmas options (JSON)"
+                            value={element.christmas}
+                            defaultValue={DEFAULT_CHRISTMAS}
+                            onApply={(parsed) => onPatchElement(elementKey, {christmas: parsed})}
+                        />
+                    </details>
+                </div>
+            ) : (
+                <>
+                    <details className="mb-2">
+                        <summary className="small">
+                            Scene recipe ({isCustomBlob(element.recipe, DEFAULT_RIPS_RECIPE) ? 'custom' : 'default'})
+                        </summary>
+                        <JsonField
+                            label="Scene recipe (JSON)"
+                            value={element.recipe}
+                            defaultValue={DEFAULT_RIPS_RECIPE}
+                            onApply={(parsed) => onPatchElement(elementKey, {recipe: parsed})}
+                        />
+                    </details>
+                    <div className="d-flex align-items-center gap-3">
+                        <a className="small" href="/obs/setup/rips_scene" target="_blank" rel="noreferrer">
+                            Open setup page
+                        </a>
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => onPatchElement(elementKey, {recipe: undefined})}
+                        >
+                            Reset to default
+                        </button>
+                    </div>
+                </>
+            )}
         </div>
     )
 }

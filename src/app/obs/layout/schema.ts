@@ -493,6 +493,13 @@ export type Element = (
     | {
           kind: 'ripsScene'
           recipe?: unknown
+          // Which scene the box shows. Absent or 'olympus' = the original scene, drawn from
+          // `recipe` exactly as before. 'christmas' = the North Pole scene
+          // (rips_scene/christmas), configured by `christmas` (read through `mergeChristmas`, so
+          // also an unvalidated blob). The two never read each other's fields, so switching the
+          // theme back and forth loses nothing.
+          theme?: 'olympus' | 'christmas'
+          christmas?: unknown
           placements: Partial<Record<PlacementKey, Box>>
           z?: number
           reactions?: Reactions
