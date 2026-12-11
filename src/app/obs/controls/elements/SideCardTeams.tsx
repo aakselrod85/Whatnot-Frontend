@@ -4,7 +4,8 @@
 // active break; a click opens the break popup (current break preselected, double click confirms)
 // and records a side-card hit for that team's spot in the picked break. A team can get several
 // side-card hits: a click on any tile, hit or not, always opens the popup to add another. A spot
-// with hits moves to the end and carries a count badge (xN); hits are removed one by one in the
+// with hits carries a count badge (xN) and keeps its place; giveaway spots are not listed and the
+// tiles are in team name order; hits are removed one by one in the
 // "Hits of this break" strip. Spots fill in during a break, so the list reloads every 30s. A backend
 // error is shown verbatim.
 
@@ -36,7 +37,8 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
             return
         }
         setLoadError(null)
-        setSpots([...r.events].sort((a, b) => a.index - b.index))
+        // Giveaway spots are left out; teams A to Z, spot order within one team.
+        setSpots(r.events.filter((e) => !e.is_giveaway).sort((a, b) => a.team.localeCompare(b.team) || a.index - b.index))
     }, [breakId])
 
     const loadHits = useCallback(async () => {
@@ -92,11 +94,6 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
         setMessage({text: `Side card hit: ${team}`, ok: true})
     }
 
-    // Hit spots go to the end, each group in spot order (the sort above is stable).
-    const ordered = spots === null ? null : [
-        ...spots.filter((s) => !hitBySpot.has(s.id)),
-        ...spots.filter((s) => hitBySpot.has(s.id)),
-    ]
 
     return (
         <div>
@@ -107,7 +104,7 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
             {/* Fixed px tile and icon sizes on purpose: browser zoom (Ctrl +/-) scales px, so the
                 operator sizes the grid with the page zoom, and auto-fill reflows the columns. */}
             <div style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, ${TILE_PX}px)`, gap: '6px'}}>
-                {ordered?.map((s) => {
+                {spots?.map((s) => {
                     const hasBuyer = s.customer !== '' && s.customer !== NoCustomer
                     const hitCount = hitBySpot.get(s.id) ?? 0
                     const isHit = hitCount > 0
@@ -128,9 +125,6 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
                             </span>
                             {isHit && (
                                 <span className="badge text-bg-success position-absolute top-0 start-0" style={{fontSize: '10px'}}>×{hitCount}</span>
-                            )}
-                            {s.is_giveaway && (
-                                <span className="badge text-bg-info position-absolute top-0 end-0" style={{fontSize: '9px'}} title="Giveaway spot">GA</span>
                             )}
                         </button>
                     )
