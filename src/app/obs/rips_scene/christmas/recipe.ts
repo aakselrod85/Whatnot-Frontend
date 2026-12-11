@@ -1,0 +1,94 @@
+// The Christmas ("North Pole") mode of the `ripsScene` element. A second, self-contained way to
+// draw the same box: when the element's `theme` is 'christmas', RipsSceneElement renders
+// ChristmasScene instead of RipsScene. Nothing here is read by the Olympus scene, and the Olympus
+// recipe (`recipe`) is left untouched on the element, so switching the theme back restores the old
+// view exactly.
+//
+// These are the manager-facing switches. They travel in the layout config as the element's
+// `christmas` blob and are read ONLY through `mergeChristmas` (same rule as mergeRecipe).
+
+export const RIPS_THEMES = ['olympus', 'christmas'] as const
+export type RipsTheme = (typeof RIPS_THEMES)[number]
+
+export function readTheme(raw: unknown): RipsTheme {
+    return raw === 'christmas' ? 'christmas' : 'olympus'
+}
+
+export const XM_HOLDS = ['cycle', 'noon', 'dusk', 'night'] as const
+export type XmHold = (typeof XM_HOLDS)[number]
+
+export const XM_WEATHERS = ['auto', 'clear', 'cloudy', 'snow'] as const
+export type XmWeather = (typeof XM_WEATHERS)[number]
+
+export type ChristmasRecipe = {
+    // Real minutes one full day-and-night takes. Long days change the picture slowly, which is what
+    // a low-bitrate stream wants; 2-5 is only for looking at the whole cycle quickly.
+    dayMinutes: number
+    // 'cycle' runs the day; the others freeze the sun/moon at that moment (weather still changes).
+    hold: XmHold
+    // 'auto' follows the built-in forecast (a new one each day); the others pin the cloud cover.
+    weather: XmWeather
+    // Shifts where in the day the scene is right now, 0..1 of a day.
+    dayOffset: number
+    // One switch for a nervous encoder: no snow, no sparks, still banners, half-speed clouds.
+    calm: boolean
+    snow: boolean
+    snowMax: number // most flakes on screen at once, 20..170
+    clouds: boolean
+    cloudSpeed: number // multiplier on every cloud layer's speed, 0 = still
+    mist: boolean // the low cloud strips along the bottom edge
+    aurora: boolean
+    banners: boolean // cloth sway; off = the banners hang still
+    sparks: boolean
+    smoke: boolean
+    lights: boolean // Christmas lights on the tree, garlands and posts, lit together with the fires
+}
+
+export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
+    dayMinutes: 40,
+    hold: 'cycle',
+    weather: 'auto',
+    dayOffset: 0,
+    calm: false,
+    snow: true,
+    snowMax: 110,
+    clouds: true,
+    cloudSpeed: 0.7,
+    mist: true,
+    aurora: true,
+    banners: true,
+    sparks: true,
+    smoke: true,
+    lights: true,
+}
+
+const clampNum = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+
+/** Never throws: any field of the wrong type keeps its default, numbers are clamped to their range. */
+export function mergeChristmas(raw: unknown): ChristmasRecipe {
+    const d = DEFAULT_CHRISTMAS
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return d
+    const r = raw as Record<string, unknown>
+    const num = (k: keyof ChristmasRecipe, lo: number, hi: number) => {
+        const v = r[k]
+        return typeof v === 'number' && Number.isFinite(v) ? clampNum(v, lo, hi) : (d[k] as number)
+    }
+    const bool = (k: keyof ChristmasRecipe) => (typeof r[k] === 'boolean' ? (r[k] as boolean) : (d[k] as boolean))
+    return {
+        dayMinutes: num('dayMinutes', 1, 720),
+        hold: (XM_HOLDS as readonly unknown[]).includes(r.hold) ? (r.hold as XmHold) : d.hold,
+        weather: (XM_WEATHERS as readonly unknown[]).includes(r.weather) ? (r.weather as XmWeather) : d.weather,
+        dayOffset: num('dayOffset', 0, 1),
+        calm: bool('calm'),
+        snow: bool('snow'),
+        snowMax: Math.round(num('snowMax', 20, 170)),
+        clouds: bool('clouds'),
+        cloudSpeed: num('cloudSpeed', 0, 3),
+        mist: bool('mist'),
+        aurora: bool('aurora'),
+        banners: bool('banners'),
+        sparks: bool('sparks'),
+        smoke: bool('smoke'),
+        lights: bool('lights'),
+    }
+}
