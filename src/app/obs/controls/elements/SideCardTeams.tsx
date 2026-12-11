@@ -2,9 +2,11 @@
 
 // "Side card" mode of the poolShowHits block (pool-show-hits-plan.md §2): one button per spot of the
 // active break; a click opens the break popup (current break preselected, double click confirms)
-// and records a side-card hit for that team's spot in the picked break. A spot that
-// already has a side-card hit moves to the end, dimmed, and a click on it removes that hit. Spots
-// fill in during a break, so the list reloads every 30s. A backend error is shown verbatim.
+// and records a side-card hit for that team's spot in the picked break. A team can get several
+// side-card hits: a click on any tile, hit or not, always opens the popup to add another. A spot
+// with hits moves to the end and carries a count badge (xN); hits are removed one by one in the
+// "Hits of this break" strip. Spots fill in during a break, so the list reloads every 30s. A backend
+// error is shown verbatim.
 
 import {useCallback, useEffect, useState} from 'react'
 import {getEndpoints, post, postChecked} from '@/app/lib/backend'
@@ -21,11 +23,10 @@ const ICON_PX = 64
 export default function SideCardTeams({breakId, streamId}: {breakId: number, streamId: number}) {
     const [spots, setSpots] = useState<Event[] | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
-    // spot id -> id of its side-card hit (manual + spot_id, see BoardHitRow). Newest wins if doubled.
+    // spot id -> number of its side-card hits (manual + spot_id, see BoardHitRow); a spot may have several.
     const [hitBySpot, setHitBySpot] = useState<Map<number, number>>(new Map())
     // The spot whose break popup is open; null = closed.
     const [popupSpot, setPopupSpot] = useState<Event | null>(null)
-    const [busyId, setBusyId] = useState<number | null>(null)
     const [message, setMessage] = useState<{text: string, ok: boolean} | null>(null)
 
     const load = useCallback(async () => {
@@ -43,7 +44,7 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
         if (r.error || !r.data) return
         const next = new Map<number, number>()
         for (const h of r.data.hits) {
-            if (h.source === 'manual' && h.spot_id != null) next.set(h.spot_id, h.id)
+            if (h.source === 'manual' && h.spot_id != null) next.set(h.spot_id, (next.get(h.spot_id) ?? 0) + 1)
         }
         setHitBySpot(next)
     }, [breakId])
@@ -91,16 +92,6 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
         setMessage({text: `Side card hit: ${team}`, ok: true})
     }
 
-    async function unhit(spot: Event, hitId: number) {
-        setBusyId(spot.id)
-        setMessage(null)
-        const r = await postChecked(getEndpoints().break_hit_remove, {hit_id: hitId})
-        setBusyId(null)
-        // Reload either way: on an error the hit may already be gone.
-        notifyHitsChanged()
-        setMessage(r.error ? {text: r.error, ok: false} : {text: `Side card hit removed: ${spot.team}`, ok: true})
-    }
-
     // Hit spots go to the end, each group in spot order (the sort above is stable).
     const ordered = spots === null ? null : [
         ...spots.filter((s) => !hitBySpot.has(s.id)),
@@ -118,25 +109,26 @@ export default function SideCardTeams({breakId, streamId}: {breakId: number, str
             <div style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, ${TILE_PX}px)`, gap: '6px'}}>
                 {ordered?.map((s) => {
                     const hasBuyer = s.customer !== '' && s.customer !== NoCustomer
-                    const hitId = hitBySpot.get(s.id)
-                    const isHit = hitId !== undefined
+                    const hitCount = hitBySpot.get(s.id) ?? 0
+                    const isHit = hitCount > 0
                     return (
                         <button
                             key={s.id}
                             type="button"
-                            className={`btn ${isHit ? 'btn-secondary' : 'btn-outline-secondary'} d-flex flex-column align-items-center p-1 position-relative`}
-                            style={{width: `${TILE_PX}px`, minWidth: 0, opacity: isHit ? 0.5 : 1}}
-                            title={isHit ? `${s.team}: hit. Click to remove the hit` : s.team}
-                            aria-label={isHit ? `Remove side card hit for ${s.team}` : `Side card hit for ${s.team}`}
-                            aria-pressed={isHit}
-                            disabled={busyId === s.id}
-                            onClick={() => { if (isHit) unhit(s, hitId); else { setMessage(null); setPopupSpot(s) } }}
+                            className={`btn ${isHit ? 'btn-outline-success border-2' : 'btn-outline-secondary'} d-flex flex-column align-items-center p-1 position-relative`}
+                            style={{width: `${TILE_PX}px`, minWidth: 0}}
+                            title={isHit ? `${s.team}: ${hitCount} hit(s). Click to add another` : s.team}
+                            aria-label={isHit ? `Side card hit for ${s.team} (${hitCount})` : `Side card hit for ${s.team}`}
+                            onClick={() => { setMessage(null); setPopupSpot(s) }}
                         >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={TeamIconSrc(s.team)} alt={s.team} style={{height: `${ICON_PX}px`, width: `${ICON_PX}px`, objectFit: 'contain'}}/>
                             <span className={`small text-truncate w-100 text-center${hasBuyer ? '' : ' text-secondary'}`}>
                                 {hasBuyer ? s.customer : 'no buyer yet'}
                             </span>
+                            {isHit && (
+                                <span className="badge text-bg-success position-absolute top-0 start-0" style={{fontSize: '10px'}}>×{hitCount}</span>
+                            )}
                             {s.is_giveaway && (
                                 <span className="badge text-bg-info position-absolute top-0 end-0" style={{fontSize: '9px'}} title="Giveaway spot">GA</span>
                             )}
