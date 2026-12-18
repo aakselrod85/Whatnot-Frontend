@@ -31,6 +31,7 @@ import {
     DEFAULT_RIPS_CELL_ORDER,
     DEFAULT_RIPS_SOLD_PLACEMENT,
     placeRipsCells,
+    ripsTierOf,
     RIPS_CELL_ORDERS,
     RIPS_SOLD_PLACEMENTS,
     type RipsCell,
@@ -327,6 +328,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
                                     style={{gridRow: it.row + 1, gridColumn: it.col + 1}}
                                     tileSet={tileSet}
                                     marbleOrigin={marbleOrigin}
+                                    cellPx={metrics.cellPx}
                                     backStyle={backStyle}
                                     // The sheet's top-left relative to THIS cell: the cover offset
                                     // minus whole cells.
