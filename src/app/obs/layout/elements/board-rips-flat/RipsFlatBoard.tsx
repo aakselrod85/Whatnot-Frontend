@@ -297,7 +297,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
     const artVars = (flipArt && metrics ? {'--art-frame-px': `${artFramePx}px`} : {}) as React.CSSProperties
 
     return (
-        <div className="rfb-root" ref={wrapRef} style={{...(layoutVars ?? {}), ...artVars, '--cols': MAX_COLS, '--rows': rowCount} as React.CSSProperties}>
+        <div className={`rfb-root${tileSet === 'christmas_auto' ? ' rfb-root-ice' : ''}`} ref={wrapRef} style={{...(layoutVars ?? {}), ...artVars, '--cols': MAX_COLS, '--rows': rowCount} as React.CSSProperties}>
             {layoutVars && metrics && (
                 <>
                     <div className="rfb-grid">

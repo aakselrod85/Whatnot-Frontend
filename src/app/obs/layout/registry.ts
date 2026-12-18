@@ -16,7 +16,7 @@ import { ClassicBoard } from './elements/board-classic/ClassicBoard'
 import { CobraBoard } from './elements/board-cobra/CobraBoard'
 import { CobraFlatBoard } from './elements/board-cobra-flat/CobraFlatBoard'
 import { RipsFlatBoard } from './elements/board-rips-flat/RipsFlatBoard'
-import { RIPS_BOARD_ART } from './elements/board-rips-flat/boardArt'
+import { RIPS_BOARD_ART, RIPS_BOARD_ICE_SRC } from './elements/board-rips-flat/boardArt'
 import { CHRISTMAS_PRELOAD, MARBLE_AUTO_PRELOAD } from './elements/board-rips-flat/RipsFlatCell'
 import { SportStyleBoard } from './elements/board-sport-style/SportStyleBoard'
 import { SportPricedBoard } from './elements/board-sport-priced/SportPricedBoard'
@@ -321,7 +321,7 @@ export const REGISTRY: Record<RegistryId, RegistryEntry> = {
         singletonGroup: 'board:rips_flat',
         defaultBox: RIPS_FLAT_BOX,
         // Team icons resolve at render time; flip-art paintings load through useFlipArt.
-        preload: [RIPS_BOARD_ART.src, ...MARBLE_AUTO_PRELOAD, ...CHRISTMAS_PRELOAD],
+        preload: [RIPS_BOARD_ART.src, ...MARBLE_AUTO_PRELOAD, RIPS_BOARD_ICE_SRC, ...CHRISTMAS_PRELOAD],
         // The press burst on a sale is 650% of a cell — taller than this short board.
         unclipped: true,
         component: RipsFlatBoard,

@@ -16,6 +16,8 @@
 //   ?weather=snow  auto | clear | cloudy | snow        ?calm=1   calm mode
 //   ?sold=12       cells already sold on the board under the scene (Christmas tiers + fresco back)
 //   ?board=0       hide the board (with ?bare=1 the board is shown only if ?board=1)
+//   ?phone=1       phone view: the whole 1080x1920 stream canvas on an iPhone-size screen, filled the way
+//                  the app fills it (by height, sides cropped)
 // No auth/login handling here on purpose — this page never calls the backend.
 
 import {useEffect, useMemo, useRef, useState} from 'react'
@@ -42,6 +44,7 @@ export default function RipsChristmasSetupPage() {
     const [fit, setFit] = useState(1)
     const [boardOn, setBoardOn] = useState<boolean | null>(null)
     const [initialSold, setInitialSold] = useState(0)
+    const [phone, setPhone] = useState(false)
     // The page's own clock, in days. `t0`/`at` let it be paused, scrubbed and re-timed without a jump.
     const clk = useRef({t0: 0, at: 0, secs: 300, running: true})
     const exactRef = useRef(false)
@@ -60,6 +63,7 @@ export default function RipsChristmasSetupPage() {
         setSecs(clk.current.secs)
         setRunning(clk.current.running)
         setBare(p.get('bare') === '1')
+        setPhone(p.get('phone') === '1')
         setBoardOn(p.get('board') === null ? p.get('bare') !== '1' : p.get('board') === '1')
         setInitialSold(Math.max(0, Math.min(33, num('sold') ?? 0)))
         const hh = num('h')
@@ -90,10 +94,11 @@ export default function RipsChristmasSetupPage() {
     const debug = useMemo<ChristmasDebug>(() => ({clock: () => now(), daySeconds: () => clk.current.secs, onState: setReadout}), []) // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!mounted || boardOn === null) return null
-    return <Preview {...{exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d: readout ? readout.d : 0, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}}/>
+    return <Preview {...{phone, setPhone, exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d: readout ? readout.d : 0, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}}/>
 }
 
 type PreviewProps = {
+    phone: boolean; setPhone: (v: boolean) => void
     exact: boolean; setExact: (v: boolean) => void
     bare: boolean; boardOn: boolean; initialSold: number; height: number; recipe: ChristmasRecipe; debug: ChristmasDebug; fit: number
     d: number; readout: Readout | null; running: boolean; secs: number
@@ -105,7 +110,7 @@ type PreviewProps = {
 }
 
 // Split out so the board hook mounts only after the URL is read (its initial sales come from ?sold).
-function Preview({exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}: PreviewProps) {
+function Preview({phone, setPhone, exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}: PreviewProps) {
     const board = useChristmasBoardPreview(initialSold)
     const stackH = height + (boardOn ? BOARD_H : 0)
     const stack = (
@@ -128,11 +133,13 @@ function Preview({exact, setExact, bare, boardOn, initialSold, height, recipe, d
                 For looking only: nothing on this page is saved. To put the scene on a stream, set Theme to Christmas on the Rips scene
                 element in the channel&apos;s controls page.
             </p>
-            <div style={{width: 1080 * fit, height: stackH * fit, overflow: 'hidden', outline: '1px solid #333'}}>
-                <div style={{width: 1080, height: stackH, transform: `scale(${fit})`, transformOrigin: '0 0'}}>
-                    {stack}
+            {phone ? <PhoneView stack={stack}/> : (
+                <div style={{width: 1080 * fit, height: stackH * fit, overflow: 'hidden', outline: '1px solid #333'}}>
+                    <div style={{width: 1080, height: stackH, transform: `scale(${fit})`, transformOrigin: '0 0'}}>
+                        {stack}
+                    </div>
                 </div>
-            </div>
+            )}
             {boardOn && <div style={{marginTop: 12}}>{board.controls}</div>}
             <div style={{display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 12, fontSize: 13}}>
                 <button type="button" className="btn btn-sm btn-light" onClick={() => { rebase({running: !running}); setRunning(!running) }}>
@@ -169,6 +176,9 @@ function Preview({exact, setExact, bare, boardOn, initialSold, height, recipe, d
                     Scenery size {Math.round(recipe.artScale * 100)}%{' '}
                     <input type="range" min={0.75} max={1} step={0.01} value={recipe.artScale} style={{width: 140, verticalAlign: 'middle'}} onChange={(e) => set({artScale: Number(e.target.value)})}/>
                 </label>
+                <label title="The whole stream canvas on a phone screen, as a viewer sees it.">
+                    <input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)}/> Phone view
+                </label>
                 <label title="One stream pixel per screen pixel. On a retina screen the normal view doubles every pixel, which looks softer than the stream.">
                     <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)}/> Pixel-exact
                 </label>
@@ -187,6 +197,44 @@ function Preview({exact, setExact, bare, boardOn, initialSold, height, recipe, d
                     cloud cover {readout.cover.toFixed(2)} · night {readout.n.toFixed(2)} · fires {readout.fire ? 'lit' : 'out'} · flakes {readout.flakes}
                 </p>
             )}
+        </div>
+    )
+}
+
+// iPhone 15 / 16: 393 x 852 pt. The app fills the screen with the 9:16 stream by height, so the
+// 1080 x 1920 canvas is scaled to 852 pt tall and about 43 pt is cropped off each side. The scene
+// and board sit at the top of the canvas as on the stream; below them is where the camera shows.
+const PHONE = {w: 393, h: 852}
+function PhoneView({stack}: {stack: React.ReactNode}) {
+    // 0 = fit the browser window's height; otherwise a fixed size (1 = real phone size).
+    const [choice, setChoice] = useState(0)
+    const [winH, setWinH] = useState(() => window.innerHeight)
+    useEffect(() => {
+        const onResize = () => setWinH(window.innerHeight)
+        window.addEventListener('resize', onResize)
+        return () => window.removeEventListener('resize', onResize)
+    }, [])
+    const zoom = choice || Math.max(0.5, (winH - 130) / (PHONE.h + 24))
+    const k = PHONE.h / 1920
+    return (
+        <div style={{display: 'flex', gap: 24, alignItems: 'flex-start'}}>
+            <div style={{width: PHONE.w * zoom + 24, height: PHONE.h * zoom + 24, padding: 12, borderRadius: 56 * zoom, background: '#050505', boxShadow: '0 0 0 2px #3a3a40, 0 20px 60px #000a'}}>
+                <div style={{position: 'relative', width: PHONE.w * zoom, height: PHONE.h * zoom, overflow: 'hidden', borderRadius: 46 * zoom, background: '#000'}}>
+                    <div style={{position: 'absolute', left: '50%', top: 0, width: 1080, height: 1920, transform: `translateX(-50%) scale(${k * zoom})`, transformOrigin: '50% 0'}}>
+                        {stack}
+                        <div style={{width: 1080, flex: 1, height: 1920, background: 'linear-gradient(#1b1d24, #0c0d10)', color: '#555b66', fontSize: 40, textAlign: 'center', paddingTop: 300}}>camera / cards</div>
+                    </div>
+                </div>
+            </div>
+            <div style={{fontSize: 13, maxWidth: 300, opacity: 0.8}}>
+                <p style={{marginTop: 0}}>The whole stream on an iPhone-size screen, filled by height as the app does (about 43 pt cropped off each side).</p>
+                <p>Not simulated: the stream&apos;s compression, which softens fine detail a little more.</p>
+                <label>Size on this screen{' '}
+                    <select value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
+                        <option value={0}>Fit window</option><option value={1}>1x (real phone size)</option><option value={1.25}>1.25x</option><option value={1.5}>1.5x</option>
+                    </select>
+                </label>
+            </div>
         </div>
     )
 }
