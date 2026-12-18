@@ -9,6 +9,11 @@
        backdrop for every tile set. */
     background: url('/images/rips_board/BoardSeparate.png') 0 0 / 100% 100% no-repeat;
 }
+/* christmas_auto: the same board turned to ice (same cracks and gold frame, glacier blue with frosted
+   cracks; scripts/rips-tiles/christmas-frames/ice-board.cjs). */
+.rfb-root-ice {
+    background-image: url('/images/rips_board/BoardSeparateIce.png');
+}
 
 .rfb-grid {
     position: absolute;
