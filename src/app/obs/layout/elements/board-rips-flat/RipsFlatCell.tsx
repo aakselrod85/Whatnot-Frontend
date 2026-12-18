@@ -3,15 +3,21 @@ import {Event} from '@/app/entity/entities'
 import {Exposure} from '../board-flat/tiles/types'
 import {Manifest} from '../board-flat/tiles/manifest'
 import {CellSkin} from '../board-flat/CellSkin'
-import {RipsDoricFront} from './RipsDoricFront'
+import {IsTeam, TeamIconSrc} from '@/app/common/teams'
+import {sportsLogoFilter} from '@/app/obs/sport_style/logoFilter'
+import {ripsTierOf, type RipsTier} from './ripsOrder'
 import './RipsFlatCell.css'
 
-// marble_auto uses the approved Doric tier frames, red-veined marble and sports logos.
-// christmas_auto is the same tier system dressed for Christmas (doricMaterials.ts CHRISTMAS_FRAME),
-// and its flip-art back paints from the Christmas fresco folder (useFlipArt.ts).
-// Other sets and the saved tileSet values keep their existing behavior.
+// 'marble_auto': a stone, the team's sports logo and a frame per team tier (ripsOrder.ts, 1 = best),
+// all full-cell layers. The look per tier is the Doric set: gold / silver / bronze frames
+// (public/images/rips_tiles/doric/, baked to one shared box by scripts/rips-tiles/doric/bake-frames.cjs,
+// so each is a plain full-cell <img>), marble for tiers 1-2 and limestone for 3 (RipsFlatCell.css).
+// Tier 1 also gets a CSS gleam over its gold. Other sets keep their existing behaviour.
+// 'christmas_auto' is the same tiers dressed for Christmas: festive frames (public/images/rips_tiles/christmas/,
+// same bake), gift-wrap / frost / pine stones and a ribbon on gold (RipsFlatCell.css), and Christmas
+// frescoes on the flip-art back (useFlipArt.ts).
 export const RIPS_TILE_SETS = ['veined', 'clean', 'icons', 'marble_auto', 'christmas_auto'] as const
-// Sets drawn by RipsDoricFront (tier frames, canvas-anchored stone, GPU gold on tier 1).
+// Sets drawn by MarbleAutoFront (tier frames, canvas-anchored stone, gleam on tier 1).
 export const isDoricTileSet = (set: RipsTileSet) => set === 'marble_auto' || set === 'christmas_auto'
 export type RipsTileSet = typeof RIPS_TILE_SETS[number]
 export const DEFAULT_RIPS_TILE_SET: RipsTileSet = 'veined'
@@ -19,7 +25,23 @@ export const DEFAULT_RIPS_TILE_SET: RipsTileSet = 'veined'
 const tileSrc = (set: RipsTileSet, team: string) =>
     set === 'icons' ? `/images/new_teams/${team}.png` : `/images/rips_tiles/${set}/${team}.png`
 
-// Canvas coordinates anchor the per-tier material texture.
+const DORIC = '/images/rips_tiles/doric'
+export const MARBLE_AUTO_TIER_FRAME: Record<RipsTier, string> = {
+    1: `${DORIC}/gold-frame.png`,
+    2: `${DORIC}/silver-frame.png`,
+    3: `${DORIC}/bronze-frame.png`,
+}
+export const MARBLE_AUTO_PRELOAD = [...Object.values(MARBLE_AUTO_TIER_FRAME), `${DORIC}/gold-gleam-mask.png`, `${DORIC}/marble.png`, `${DORIC}/limestone.png`]
+const XMAS = '/images/rips_tiles/christmas'
+export const CHRISTMAS_TIER_FRAME: Record<RipsTier, string> = {
+    1: `${XMAS}/gold-frame.png`,
+    2: `${XMAS}/silver-frame.png`,
+    3: `${XMAS}/bronze-frame.png`,
+}
+export const CHRISTMAS_PRELOAD = [...Object.values(CHRISTMAS_TIER_FRAME), `${XMAS}/gold-gleam-mask.png`]
+
+// Canvas px of a cell's top-left corner: the stone's veins are anchored to the canvas, so they run
+// on across neighbours and stay put when the board moves.
 export type MarbleOrigin = {x: number; y: number}
 
 // Back-face style (README "Rips board marble tiles", "Back"), independent of `tileSet` — any front
@@ -151,7 +173,7 @@ export const RipsFlatCell: FC<Props> = ({event, manifest, exposure, styleId, tie
             <div className={`rfb-cell-content ${contentClass}`} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setAnimating(false) }}>
                 <div className="rfb-face rfb-front">
                     {isDoricTileSet(tileSet) ? (
-                        <RipsDoricFront team={event.team} cellPx={cellPx} origin={marbleOrigin} sold={flipped} theme={tileSet === 'christmas_auto' ? 'christmas' : 'doric'} />
+                        <MarbleAutoFront team={event.team} cellPx={cellPx} origin={marbleOrigin} christmas={tileSet === 'christmas_auto'} />
                     ) : (
                         <div className={tileSet === 'icons' ? 'rfb-tile' : 'rfb-tile rfb-tile-stone'}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element */}
@@ -192,6 +214,34 @@ export const RipsFlatCell: FC<Props> = ({event, manifest, exposure, styleId, tie
                     </video>
                 </div>
             )}
+        </div>
+    )
+}
+
+// 'marble_auto' / 'christmas_auto' front. The stone's pattern sheet is about one stone wide (the stone
+// is inset 3% of the cell).
+function MarbleAutoFront({team, cellPx, origin, christmas}: {team: string; cellPx: number; origin?: MarbleOrigin; christmas: boolean}) {
+    const tier = ripsTierOf(team)
+    const sheetPx = cellPx * 0.94 * 1.12
+    return (
+        <div className={`rfb-tile rfb-tile-stone rfb-doric rfb-doric-${tier}${christmas ? ` rfb-xmas rfb-xmas-${tier}` : ''}`}>
+            <div className="rfb-doric-stone" style={{
+                backgroundSize: `${sheetPx}px ${sheetPx}px`,
+                backgroundPosition: `${-((origin?.x ?? 0) + cellPx * 0.03)}px ${-((origin?.y ?? 0) + cellPx * 0.03)}px`,
+            }}>
+                <div className="rfb-doric-gloss" />
+            </div>
+            {/* Christmas gold: a ribbon wraps the stone like a present; the bow is in the frame art. */}
+            {christmas && tier === 1 && <span className="rfb-xmas-ribbon" aria-hidden="true" />}
+            {IsTeam(team) || team === 'Miscellaneous' ? (
+                // eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element
+                <img className="rfb-doric-logo" src={TeamIconSrc(team)} alt={team} style={{filter: sportsLogoFilter(cellPx)}} />
+            ) : (
+                <span className="rfb-doric-label" style={{fontSize: cellPx * 0.14}}>{team}</span>
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element */}
+            <img className="rfb-doric-frame" src={(christmas ? CHRISTMAS_TIER_FRAME : MARBLE_AUTO_TIER_FRAME)[tier]} alt="" />
+            {tier === 1 && <span className="rfb-doric-gleam" aria-hidden="true"><i /></span>}
         </div>
     )
 }

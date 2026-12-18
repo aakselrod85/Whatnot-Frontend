@@ -39,8 +39,6 @@ import {
     type RipsSoldPlacement,
 } from './ripsOrder'
 import {useFlipArt} from './useFlipArt'
-import {RipsGoldOverlay} from './RipsGoldOverlay'
-import {frameFor} from './doricMaterials'
 import {
     DEFAULT_RIPS_BACK_STYLE,
     DEFAULT_RIPS_TILE_SET,
@@ -233,13 +231,6 @@ export function RipsFlatBoard({box, element}: ElementProps) {
         [placed]
     )
 
-    const goldCells = useMemo(() => items.flatMap((it) => {
-        const event = eventById.get(it.eventId)
-        return event && ripsTierOf(event.team) === 1
-            ? [{id: event.id, row: it.row, col: it.col, sold: event.customer !== ''}]
-            : []
-    }), [items, eventById])
-
     // Sold cells whose effect has finished — the only ones that join the 'tiles' groups or the
     // 'flip_art' shapes; a cell still flipping / bursting stays a piece of its own.
     const settledPositions = useMemo(
@@ -349,9 +340,6 @@ export function RipsFlatBoard({box, element}: ElementProps) {
                             )
                         })}
                     </div>
-                    {tileSet === 'marble_auto' && goldCells.length > 0 && (
-                        <RipsGoldOverlay frameSrc={frameFor('doric', 1)} cells={goldCells} cellPx={metrics.cellPx} cols={MAX_COLS} rows={rowCount} left={metrics.padLeft} top={metrics.padTop} />
-                    )}
                     {/* 'flip_art': the settled cells' backs as free-form shapes (touching cells
                         merged, cut to the outline) in one SVG; the grey skin's decorations have
                         no place over the painting. */}
