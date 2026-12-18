@@ -7,8 +7,12 @@ import {RipsDoricFront} from './RipsDoricFront'
 import './RipsFlatCell.css'
 
 // marble_auto uses the approved Doric tier frames, red-veined marble and sports logos.
+// christmas_auto is the same tier system dressed for Christmas (doricMaterials.ts CHRISTMAS_FRAME),
+// and its flip-art back paints from the Christmas fresco folder (useFlipArt.ts).
 // Other sets and the saved tileSet values keep their existing behavior.
-export const RIPS_TILE_SETS = ['veined', 'clean', 'icons', 'marble_auto'] as const
+export const RIPS_TILE_SETS = ['veined', 'clean', 'icons', 'marble_auto', 'christmas_auto'] as const
+// Sets drawn by RipsDoricFront (tier frames, canvas-anchored stone, GPU gold on tier 1).
+export const isDoricTileSet = (set: RipsTileSet) => set === 'marble_auto' || set === 'christmas_auto'
 export type RipsTileSet = typeof RIPS_TILE_SETS[number]
 export const DEFAULT_RIPS_TILE_SET: RipsTileSet = 'veined'
 
@@ -146,8 +150,8 @@ export const RipsFlatCell: FC<Props> = ({event, manifest, exposure, styleId, tie
         <div className={`rfb-cell ${animating ? 'rfb-cell-flipping' : ''} ${showVideo ? 'rfb-cell-active' : ''}`} style={style}>
             <div className={`rfb-cell-content ${contentClass}`} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setAnimating(false) }}>
                 <div className="rfb-face rfb-front">
-                    {tileSet === 'marble_auto' ? (
-                        <RipsDoricFront team={event.team} cellPx={cellPx} origin={marbleOrigin} sold={flipped} />
+                    {isDoricTileSet(tileSet) ? (
+                        <RipsDoricFront team={event.team} cellPx={cellPx} origin={marbleOrigin} sold={flipped} theme={tileSet === 'christmas_auto' ? 'christmas' : 'doric'} />
                     ) : (
                         <div className={tileSet === 'icons' ? 'rfb-tile' : 'rfb-tile rfb-tile-stone'}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element */}

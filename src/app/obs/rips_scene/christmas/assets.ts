@@ -32,3 +32,11 @@ export const XM_PUFFS = [
     {src: `${BASE}/cloud-8.webp`, w: 317, h: 104},
 ] as const
 export const XM_BANK = {src: `${BASE}/cloud-bank.webp`, w: 1600, h: 193} // a long bank, soft underside and ends
+
+// The travelling cloud tiles (scripts/rips-tiles/christmas-clouds/build.cjs): each in a white (day),
+// warm (low sun) and night paint. `front` is the low bank that passes in front of the mountain.
+export const XM_CLOUDS = {
+    arts: ['bank-full', 'bank-brokenA', 'bank-brokenB', 'bank-fewA', 'bank-fewB', 'front'],
+    bankW: 1600, bankH: 194, frontW: 1400, frontH: 230,
+} as const
+export const cloudSrc = (art: string, paint: 'white' | 'warm' | 'night') => `${BASE}/${art}-${paint}.webp`

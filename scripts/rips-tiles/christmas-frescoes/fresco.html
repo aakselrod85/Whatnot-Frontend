@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Xmas fresco</title>
+<style>html,body{margin:0;padding:0;overflow:hidden;background:#000}svg{display:block}</style>
+</head><body><div id="root"></div>
+<script src="kit.js"></script>
+<script src="scenes.js"></script>
+<script>
+  const n = +(new URLSearchParams(location.search).get('n') || 1);
+  let svg = renderScene(n);
+  // debug zoom: ?vb=x,y,w,h renders that region at the window size
+  const vb = new URLSearchParams(location.search).get('vb');
+  if (vb) { const [x, y, w, h] = vb.split(',').map(Number); svg = svg.replace(/width="1460" height="365" viewBox="0 0 1460 365"/, `width="${innerWidth}" height="${innerHeight}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="xMidYMid slice"`); }
+  document.getElementById('root').innerHTML = svg;
+</script>
+</body></html>

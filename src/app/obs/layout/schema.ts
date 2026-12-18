@@ -257,7 +257,7 @@ export type Element = (
           margin?: number
           edgeMode?: 'plain' | 'tiered' | 'metal'
           sortMode?: 'alphabetical' | 'centered'
-          tileSet?: 'veined' | 'clean' | 'icons' | 'marble_auto'
+          tileSet?: 'veined' | 'clean' | 'icons' | 'marble_auto' | 'christmas_auto'
           backStyle?: 'tiles' | 'flip_art'
           cellOrder?: 'tier' | 'alphabet'
           soldPlacement?: 'sides' | 'stay'

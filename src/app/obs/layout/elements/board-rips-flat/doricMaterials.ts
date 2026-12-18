@@ -11,6 +11,20 @@ export const DORIC_FRAME: Record<RipsTier, string> = {
 }
 export const DORIC_PRELOAD = [...Object.values(DORIC_FRAME), DORIC_MARBLE, DORIC_LIMESTONE]
 
+// 'christmas_auto': the same Doric frames with festive trim baked in (scripts/rips-tiles/christmas-frames/),
+// rendered on the same 1254 px canvas with the same padding, so DORIC_BOUNDS / doricFrameStyle apply
+// unchanged. Its gold gleam is a CSS sweep inside each tile (gold-gleam-mask.png), not the WebGL pass. Tier 1 = gold + snow + gold bow + holly, 2 = silver + snow + holly,
+// 3 = bronze + a light dusting. The stones (gift wrap / frost / pine felt) are CSS, RipsDoricFront.css.
+export type DoricTheme = 'doric' | 'christmas'
+const XMAS_ROOT = '/images/rips_tiles/christmas'
+export const CHRISTMAS_FRAME: Record<RipsTier, string> = {
+    1: `${XMAS_ROOT}/gold-frame.png`,
+    2: `${XMAS_ROOT}/silver-frame.png`,
+    3: `${XMAS_ROOT}/bronze-frame.png`,
+}
+export const CHRISTMAS_PRELOAD = Object.values(CHRISTMAS_FRAME)
+export const frameFor = (theme: DoricTheme, tier: RipsTier) => (theme === 'christmas' ? CHRISTMAS_FRAME : DORIC_FRAME)[tier]
+
 // Approved artwork is 1254px square, but its transparent padding differs by tier.
 // Both CSS and WebGL use these bounds to fit the same 1.5%–98.5% outer box.
 export const DORIC_SOURCE_SIZE = 1254

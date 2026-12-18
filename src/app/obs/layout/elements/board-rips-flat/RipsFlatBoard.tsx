@@ -40,6 +40,7 @@ import {
 } from './ripsOrder'
 import {useFlipArt} from './useFlipArt'
 import {RipsGoldOverlay} from './RipsGoldOverlay'
+import {frameFor} from './doricMaterials'
 import {
     DEFAULT_RIPS_BACK_STYLE,
     DEFAULT_RIPS_TILE_SET,
@@ -47,6 +48,7 @@ import {
     flipArtCover,
     RIPS_BACK_STYLES,
     RIPS_TILE_SETS,
+    isDoricTileSet,
     RipsFlatCell,
     type RipsBackStyle,
     type RipsTileSet,
@@ -154,7 +156,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
     const backStyle = backStyleOf(element)
     const cellOrder = cellOrderOf(element)
     const soldPlacement = soldPlacementOf(element)
-    const art = useFlipArt(backStyle === 'flip_art')
+    const art = useFlipArt(backStyle === 'flip_art', tileSet === 'christmas_auto' ? 'christmas' : 'olympus')
 
     // Cells whose sale effect (flip + press burst) has finished — only these join the shared
     // grouping, and the grid is not re-dealt while any sold cell is still outside this set.
@@ -320,7 +322,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
                             // box plus the grid padding plus whole cells (inside the element 1 CSS px
                             // is 1 canvas px — Stage.tsx scales the canvas as a whole). Only the
                             // 'marble_auto' set reads it.
-                            const marbleOrigin = tileSet === 'marble_auto'
+                            const marbleOrigin = isDoricTileSet(tileSet)
                                 ? {x: box.x + metrics.padLeft + it.col * metrics.cellPx, y: box.y + metrics.padTop + it.row * metrics.cellPx}
                                 : undefined
                             return (
@@ -348,7 +350,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
                         })}
                     </div>
                     {tileSet === 'marble_auto' && goldCells.length > 0 && (
-                        <RipsGoldOverlay cells={goldCells} cellPx={metrics.cellPx} cols={MAX_COLS} rows={rowCount} left={metrics.padLeft} top={metrics.padTop} />
+                        <RipsGoldOverlay frameSrc={frameFor('doric', 1)} cells={goldCells} cellPx={metrics.cellPx} cols={MAX_COLS} rows={rowCount} left={metrics.padLeft} top={metrics.padTop} />
                     )}
                     {/* 'flip_art': the settled cells' backs as free-form shapes (touching cells
                         merged, cut to the outline) in one SVG; the grey skin's decorations have

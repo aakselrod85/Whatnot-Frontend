@@ -8,18 +8,21 @@ export interface FlipArtResponse {
     files: string[];
 }
 
-const DIR = path.join(process.cwd(), 'public', 'images', 'rips_board', 'FlippedArt');
+// ?set=christmas lists FlippedArtChristmas (the christmas_auto tile set's frescoes) instead.
+const FOLDERS: Record<string, string> = { olympus: 'FlippedArt', christmas: 'FlippedArtChristmas' };
 const IMAGE = /\.(png|jpe?g|webp)$/i;
 
 export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse<FlipArtResponse>
 ) {
+    const folder = FOLDERS[String(req.query.set ?? 'olympus')] ?? FOLDERS.olympus;
+    const dir = path.join(process.cwd(), 'public', 'images', 'rips_board', folder);
     let names: string[] = [];
     try {
-        names = fs.readdirSync(DIR).filter((n) => IMAGE.test(n)).sort();
+        names = fs.readdirSync(dir).filter((n) => IMAGE.test(n)).sort();
     } catch {
         // Folder missing: the board falls back to its default painting.
     }
-    res.status(200).json({ files: names.map((n) => `/images/rips_board/FlippedArt/${encodeURIComponent(n)}`) });
+    res.status(200).json({ files: names.map((n) => `/images/rips_board/${folder}/${encodeURIComponent(n)}`) });
 }

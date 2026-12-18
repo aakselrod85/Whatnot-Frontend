@@ -23,19 +23,28 @@ export function rng(seed: number): () => number {
     }
 }
 
-// ---- forecast: six cloud-cover keys a day, shuffled per day number, joined smoothly across days.
+// ---- forecast: every day has a CHARACTER (clear, fair, cloudy, overcast or snowy) and six cloud-cover
+// keys that wander gently around it, so there are sunny days and grey days rather than every day
+// holding the whole range. The last key of a day eases into the next day's first through the night.
 // Seeded by the day number alone, so a reloaded browser source lands in the same weather.
+// Days are short on stream (minutes) and a cloud takes minutes to cross, so weather that changed
+// several times a day could not be shown by clouds moving in and out; a day's weather can.
 type DayData = {keys: number[]; wind: number}
+const DAY_KINDS: Array<{p: number; base: number; spread: number}> = [
+    {p: 0.3, base: 0.08, spread: 0.12}, // clear: a few small clouds, northern lights at night
+    {p: 0.24, base: 0.3, spread: 0.16}, // fair: broken cloud drifting through, sun in and out
+    {p: 0.2, base: 0.5, spread: 0.16}, // cloudy: more cloud than sky, flurries now and then
+    {p: 0.13, base: 0.72, spread: 0.12}, // overcast: grey and low, light snow
+    {p: 0.13, base: 0.9, spread: 0.08}, // snowy: full cover, snowing
+]
 const dayCache = new Map<number, DayData>()
 function dayData(n: number): DayData {
     const hit = dayCache.get(n)
     if (hit) return hit
     const r = rng(n * 7919 + 20261224)
-    const keys = [0.1, 0.3, 0.46, 0.62, 0.8, 0.96]
-    for (let i = keys.length - 1; i > 0; i--) {
-        const j = Math.floor(r() * (i + 1))
-        ;[keys[i], keys[j]] = [keys[j], keys[i]]
-    }
+    let x = r(), kind = DAY_KINDS[0]
+    for (const k of DAY_KINDS) { kind = k; if ((x -= k.p) < 0) break }
+    const keys = Array.from({length: 6}, () => clamp(kind.base + (r() * 2 - 1) * kind.spread, 0.02, 0.98))
     const d = {keys, wind: 0.85 + r() * 0.5}
     if (dayCache.size > 16) dayCache.clear() // a stream crosses a handful of days at most; never grows
     dayCache.set(n, d)

@@ -6,17 +6,22 @@
 //
 // URL parameters (all optional), so a capture tool or an OBS browser source can pin a moment:
 //   ?bare=1        only the scene, 1080 px wide at the page's top-left, no controls
-//   ?h=640         box height in px (default 640; the art itself is 498 tall)
+//   ?h=498         box height in px (default 498, the stream's box; extra height becomes sky)
+//   ?scale=0.9     scenery size, share of the width (0.75..1)
+//   ?px=1          pixel-exact: one stream px per screen px (on a retina screen the page is shown at half size)
 //   ?d=0.5         freeze the time of day (0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset)
 //   ?from=0.26     start running from this time of day instead
 //   ?day=3         which day's forecast (any whole number)
-//   ?secs=240      real seconds one day takes when running (default 240 here; streams use minutes)
+//   ?secs=300      real seconds one day takes when running (default 300 = the stream's 5-minute day)
 //   ?weather=snow  auto | clear | cloudy | snow        ?calm=1   calm mode
+//   ?sold=12       cells already sold on the board under the scene (Christmas tiers + fresco back)
+//   ?board=0       hide the board (with ?bare=1 the board is shown only if ?board=1)
 // No auth/login handling here on purpose — this page never calls the backend.
 
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ChristmasScene, type ChristmasDebug} from '@/app/obs/rips_scene/christmas/ChristmasScene'
 import {DEFAULT_CHRISTMAS, XM_WEATHERS, type ChristmasRecipe} from '@/app/obs/rips_scene/christmas/recipe'
+import {BOARD_H, useChristmasBoardPreview} from './ChristmasBoardPreview'
 
 type Readout = {d: number; cover: number; n: number; fire: boolean; flakes: number}
 
@@ -28,14 +33,22 @@ const clock24 = (d: number) => {
 export default function RipsChristmasSetupPage() {
     const [mounted, setMounted] = useState(false)
     const [bare, setBare] = useState(false)
-    const [height, setHeight] = useState(640)
+    const [height, setHeight] = useState(498)
+    const [exact, setExact] = useState(false)
     const [recipe, setRecipe] = useState<ChristmasRecipe>(DEFAULT_CHRISTMAS)
-    const [secs, setSecs] = useState(240)
+    const [secs, setSecs] = useState(300)
     const [running, setRunning] = useState(true)
     const [readout, setReadout] = useState<Readout | null>(null)
     const [fit, setFit] = useState(1)
+    const [boardOn, setBoardOn] = useState<boolean | null>(null)
+    const [initialSold, setInitialSold] = useState(0)
     // The page's own clock, in days. `t0`/`at` let it be paused, scrubbed and re-timed without a jump.
-    const clk = useRef({t0: 0, at: 0, secs: 240, running: true})
+    const clk = useRef({t0: 0, at: 0, secs: 300, running: true})
+    const exactRef = useRef(false)
+    useEffect(() => {
+        exactRef.current = exact
+        window.dispatchEvent(new Event('resize'))
+    }, [exact])
 
     useEffect(() => {
         const p = new URLSearchParams(window.location.search)
@@ -43,19 +56,24 @@ export default function RipsChristmasSetupPage() {
         const day = num('day') ?? 0
         const d = num('d')
         const sc = num('secs')
-        clk.current = {t0: day + (d ?? num('from') ?? 0.3), at: performance.now(), secs: sc && sc > 0 ? sc : 240, running: d === null}
+        clk.current = {t0: day + (d ?? num('from') ?? 0.3), at: performance.now(), secs: sc && sc > 0 ? sc : 300, running: d === null}
         setSecs(clk.current.secs)
         setRunning(clk.current.running)
         setBare(p.get('bare') === '1')
+        setBoardOn(p.get('board') === null ? p.get('bare') !== '1' : p.get('board') === '1')
+        setInitialSold(Math.max(0, Math.min(33, num('sold') ?? 0)))
         const hh = num('h')
         if (hh && hh >= 100) setHeight(Math.min(1920, hh))
+        setExact(p.get('px') === '1')
+        const scale = num('scale')
+        if (scale !== null) setRecipe((r) => ({...r, artScale: Math.max(0.75, Math.min(1, scale))}))
         const wz = p.get('weather')
         setRecipe((r) => ({
             ...r,
             weather: (XM_WEATHERS as readonly string[]).includes(wz ?? '') ? (wz as ChristmasRecipe['weather']) : r.weather,
             calm: p.get('calm') === '1',
         }))
-        const onResize = () => setFit(Math.min(1, (window.innerWidth - 32) / 1080))
+        const onResize = () => setFit(Math.min(1, (window.innerWidth - 32) / 1080) / (exactRef.current ? (window.devicePixelRatio || 1) : 1))
         onResize()
         window.addEventListener('resize', onResize)
         setMounted(true)
@@ -69,15 +87,38 @@ export default function RipsChristmasSetupPage() {
     const rebase = (patch: Partial<typeof clk.current>) => {
         clk.current = {...clk.current, t0: now(), at: performance.now(), ...patch}
     }
-    const debug = useMemo<ChristmasDebug>(() => ({clock: () => now(), onState: setReadout}), []) // eslint-disable-line react-hooks/exhaustive-deps
+    const debug = useMemo<ChristmasDebug>(() => ({clock: () => now(), daySeconds: () => clk.current.secs, onState: setReadout}), []) // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (!mounted) return null
-    if (bare) return <div style={{position: 'fixed', left: 0, top: 0, background: '#000'}}><ChristmasScene w={1080} h={height} recipe={recipe} debug={debug}/></div>
+    if (!mounted || boardOn === null) return null
+    return <Preview {...{exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d: readout ? readout.d : 0, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}}/>
+}
 
-    const d = readout ? readout.d : 0
+type PreviewProps = {
+    exact: boolean; setExact: (v: boolean) => void
+    bare: boolean; boardOn: boolean; initialSold: number; height: number; recipe: ChristmasRecipe; debug: ChristmasDebug; fit: number
+    d: number; readout: Readout | null; running: boolean; secs: number
+    setRunning: (v: boolean) => void; setSecs: (v: number) => void; setHeight: (v: number) => void
+    setRecipe: React.Dispatch<React.SetStateAction<ChristmasRecipe>>
+    rebase: (patch: Partial<{t0: number; at: number; secs: number; running: boolean}>) => void
+    now: () => number
+    clk: React.MutableRefObject<{t0: number; at: number; secs: number; running: boolean}>
+}
+
+// Split out so the board hook mounts only after the URL is read (its initial sales come from ?sold).
+function Preview({exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}: PreviewProps) {
+    const board = useChristmasBoardPreview(initialSold)
+    const stackH = height + (boardOn ? BOARD_H : 0)
+    const stack = (
+        <>
+            <ChristmasScene w={1080} h={height} recipe={recipe} debug={debug}/>
+            {boardOn && <div style={{background: '#0b1222'}}>{board.board}</div>}
+        </>
+    )
+    if (bare) return <div style={{position: 'fixed', left: 0, top: 0, background: '#000'}}>{stack}</div>
+
     const set = (patch: Partial<ChristmasRecipe>) => setRecipe((r) => ({...r, ...patch}))
     const toggles: Array<[keyof ChristmasRecipe, string]> = [
-        ['calm', 'Calm mode'], ['snow', 'Snow'], ['clouds', 'Clouds'], ['mist', 'Low mist'], ['aurora', 'Northern lights'],
+        ['calm', 'Calm mode'], ['snow', 'Snow'], ['clouds', 'Clouds'], ['aurora', 'Northern lights'],
         ['banners', 'Banner sway'], ['sparks', 'Sparks'], ['smoke', 'Smoke'], ['lights', 'Christmas lights'],
     ]
     return (
@@ -87,11 +128,12 @@ export default function RipsChristmasSetupPage() {
                 For looking only: nothing on this page is saved. To put the scene on a stream, set Theme to Christmas on the Rips scene
                 element in the channel&apos;s controls page.
             </p>
-            <div style={{width: 1080 * fit, height: height * fit, overflow: 'hidden', outline: '1px solid #333'}}>
-                <div style={{width: 1080, height, transform: `scale(${fit})`, transformOrigin: '0 0'}}>
-                    <ChristmasScene w={1080} h={height} recipe={recipe} debug={debug}/>
+            <div style={{width: 1080 * fit, height: stackH * fit, overflow: 'hidden', outline: '1px solid #333'}}>
+                <div style={{width: 1080, height: stackH, transform: `scale(${fit})`, transformOrigin: '0 0'}}>
+                    {stack}
                 </div>
             </div>
+            {boardOn && <div style={{marginTop: 12}}>{board.controls}</div>}
             <div style={{display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 12, fontSize: 13}}>
                 <button type="button" className="btn btn-sm btn-light" onClick={() => { rebase({running: !running}); setRunning(!running) }}>
                     {running ? 'Pause' : 'Play'}
@@ -114,7 +156,7 @@ export default function RipsChristmasSetupPage() {
                 <label>
                     One day takes{' '}
                     <select value={secs} onChange={(e) => { const v = Number(e.target.value); rebase({secs: v}); setSecs(v) }}>
-                        {[30, 60, 240, 600, 2400].map((v) => <option key={v} value={v}>{v < 120 ? `${v} s` : `${v / 60} min`}</option>)}
+                        {[30, 60, 240, 300, 360, 600].map((v) => <option key={v} value={v}>{v < 120 ? `${v} s` : `${v / 60} min`}{v === 300 ? ' (as on stream)' : ''}</option>)}
                     </select>
                 </label>
                 <label>
@@ -122,6 +164,13 @@ export default function RipsChristmasSetupPage() {
                     <select value={recipe.weather} onChange={(e) => set({weather: e.target.value as ChristmasRecipe['weather']})}>
                         {XM_WEATHERS.map((v) => <option key={v} value={v}>{v}</option>)}
                     </select>
+                </label>
+                <label>
+                    Scenery size {Math.round(recipe.artScale * 100)}%{' '}
+                    <input type="range" min={0.75} max={1} step={0.01} value={recipe.artScale} style={{width: 140, verticalAlign: 'middle'}} onChange={(e) => set({artScale: Number(e.target.value)})}/>
+                </label>
+                <label title="One stream pixel per screen pixel. On a retina screen the normal view doubles every pixel, which looks softer than the stream.">
+                    <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)}/> Pixel-exact
                 </label>
                 <label>
                     Box height{' '}

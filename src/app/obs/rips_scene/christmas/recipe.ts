@@ -36,7 +36,14 @@ export type ChristmasRecipe = {
     snowMax: number // most flakes on screen at once, 20..170
     clouds: boolean
     cloudSpeed: number // multiplier on every cloud layer's speed, 0 = still
-    mist: boolean // the low cloud strips along the bottom edge
+    // Kept for saved layouts only; nothing reads it any more. The art is now bottom-anchored and any
+    // spare box height becomes sky, so there is no strip under the art for low cloud to fill.
+    mist: boolean
+    // Size of the scenery as a share of the box width (0.75..1). Below 1 the art is drawn smaller,
+    // centred and sitting on the bottom edge: the space it frees at the top is open sky (where
+    // Whatnot's header covers the stream) and the thin side margins are mirrored edge strips, which
+    // tall phones crop off anyway. Smaller is also crisper: the source art is 1024 px wide.
+    artScale: number
     aurora: boolean
     banners: boolean // cloth sway; off = the banners hang still
     sparks: boolean
@@ -45,7 +52,7 @@ export type ChristmasRecipe = {
 }
 
 export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
-    dayMinutes: 40,
+    dayMinutes: 5, // a whole day/night cycle; clouds cross at their own pace whatever this is
     hold: 'cycle',
     weather: 'auto',
     dayOffset: 0,
@@ -55,6 +62,7 @@ export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
     clouds: true,
     cloudSpeed: 0.7,
     mist: true,
+    artScale: 0.9,
     aurora: true,
     banners: true,
     sparks: true,
@@ -85,6 +93,7 @@ export function mergeChristmas(raw: unknown): ChristmasRecipe {
         clouds: bool('clouds'),
         cloudSpeed: num('cloudSpeed', 0, 3),
         mist: bool('mist'),
+        artScale: num('artScale', 0.75, 1),
         aurora: bool('aurora'),
         banners: bool('banners'),
         sparks: bool('sparks'),

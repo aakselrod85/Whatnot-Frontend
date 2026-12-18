@@ -7,37 +7,42 @@
    times a second. */
 
 .xm-root{position:relative;overflow:hidden;isolation:isolate;background:#0a1226}
-.xm-art{position:absolute;left:0;top:0;width:100%;overflow:hidden;isolation:isolate;--n:0}
+/* not clipped: the sun's bloom and glows spill into the open sky above; the root clips at the box */
+.xm-art{position:absolute;left:0;top:0;width:100%;overflow:visible;isolation:isolate;--n:0}
 .xm-art>*{position:absolute;pointer-events:none;left:0;top:0}
 .xm-root img{max-width:none;user-select:none;pointer-events:none}
+/* the sky over the whole box; `.xm-skyart` is a frame at the art's box so sun, moon, aurora and
+   clouds keep art coordinates, but nothing in it is clipped at the art's edges */
+.xm-skyall{position:absolute;inset:0;overflow:hidden;isolation:isolate}
+.xm-skyall>*,.xm-skyart>*{position:absolute;pointer-events:none;left:0;top:0}
+.xm-skyart{overflow:visible}
+.xm-skyart>.xm-clouds.xm-back{overflow:visible}
+.xm-edge{position:absolute;overflow:hidden;pointer-events:none}
+.xm-mirror{position:absolute;left:0;top:0;isolation:isolate;--n:inherit}
+.xm-mirror>*{position:absolute;pointer-events:none;left:0;top:0}
+.xm-edge.xm-top{clip-path:polygon(0 0,31% 0,31% 100%,69% 100%,69% 0,100% 0,100% 100%,0 100%)}
+.xm-root>canvas.xm-snowc{position:absolute;left:0;top:0;pointer-events:none}
 
 /* cloud groups: clouds cut from the channel's own cloud paintings. `filter` recolours the
    white paint for dusk and night; `opacity` follows the forecast. Only transform and opacity
    animate. */
 .xm-clouds{width:100%;height:100%;overflow:hidden;isolation:isolate}
-.xm-cl{position:absolute;inset:0;transition:opacity 4s linear;will-change:opacity}
+/* travelling cloud tiles: a zero-size slot at the ring's centre, rotated; the tile sits on its rim */
+.xm-sl{position:absolute;width:0;height:0;transform-origin:0 0;will-change:transform}
+.xm-tl{position:absolute}
+.xm-tl img{position:absolute;left:0;top:0;width:100%;max-width:none;pointer-events:none}
+.xm-tl img.xm-c-night{position:relative;display:block} /* the solid base; the other paints blend over it */
+.xm-tl img.xm-c-white{opacity:var(--xm-cw,1)}
+.xm-tl img.xm-c-warm{opacity:var(--xm-cs,0)}
 .xm-clouds.xm-front{-webkit-mask:url(/images/rips_scene/christmas/bg-mask.webp) 0 0/100% 100% no-repeat;mask:url(/images/rips_scene/christmas/bg-mask.webp) 0 0/100% 100% no-repeat}
-.xm-puff{position:absolute;left:0;will-change:transform,opacity;transition:opacity 9s linear;animation:xm-drift linear infinite}
-.xm-puff img{position:absolute;inset:0;width:100%;height:100%}
-.xm-bank{position:absolute;left:0;width:100%;will-change:transform;animation:xm-bank linear infinite}
-.xm-bank img{position:absolute;top:0;height:100%}
-.xm-puff.xm-fixed,.xm-bank.xm-fixed{animation:none}
-@keyframes xm-drift{from{transform:translateX(var(--xm-from))}to{transform:translateX(var(--xm-to))}}
-@keyframes xm-bank{from{transform:translateX(0)}to{transform:translateX(calc(-2 * var(--xm-pitch)))}}
-/* below the art: snow carries on to the bottom of the box, under a slow bank of low cloud */
-.xm-ground{position:absolute;left:0;right:0;bottom:0;pointer-events:none}
-.xm-ground i{position:absolute;inset:0;display:block}
-.xm-ground i{background:linear-gradient(#dfe7f2,#c3d0e4)}
-.xm-ground i+i{background:linear-gradient(#1b2849,#101936)}
 .xm-firevid{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
-.xm-mist{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .xm-lights{width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
 .xm-lights.xm-on{opacity:1}
 .xm-still .xm-aurora i,.xm-still .xm-stars2 i,.xm-still .xm-xstar i{animation-play-state:paused}
 
-.xm-sky{width:100%;height:58.3%}
-.xm-stars,.xm-stars2{width:100%;height:calc(var(--u) * 29.3);background-size:calc(var(--u) * 100) auto;background-repeat:no-repeat}
-.xm-stars2{background:none}.xm-stars2 i{position:absolute;inset:0;background-size:calc(var(--u) * 100) auto;background-repeat:no-repeat;animation:xm-twinkle 4.3s ease-in-out infinite alternate}
+.xm-sky{width:100%}
+.xm-stars,.xm-stars2{width:100%;background-size:calc(var(--u) * 100) auto;background-repeat:repeat}
+.xm-stars2{background:none}.xm-stars2 i{position:absolute;inset:0;background-size:calc(var(--u) * 100) auto;background-repeat:repeat;animation:xm-twinkle 4.3s ease-in-out infinite alternate}
 .xm-xstar{left:calc(var(--u) * 31.5);top:calc(var(--u) * 4.4);width:0;height:0}
 .xm-xstar i{position:absolute;left:calc(var(--u) * -3.2);top:calc(var(--u) * -3.2);width:calc(var(--u) * 6.4);height:calc(var(--u) * 6.4);animation:xm-twinkle2 3.1s ease-in-out infinite alternate;
   background:radial-gradient(circle,#fff 0,#fff 3%,#dff0ffcc 6%,#bcd8ff44 14%,#bcd8ff00 34%),linear-gradient(90deg,#fff0 0,#fff0 49.2%,#ffffffd0 50%,#fff0 50.8%,#fff0 100%),linear-gradient(0deg,#fff0 0,#fff0 49.2%,#ffffffd0 50%,#fff0 50.8%,#fff0 100%);
@@ -88,7 +93,6 @@
 .xm-glow.xm-c{animation-duration:1.6s;background:radial-gradient(circle,#ffc266dd 0,#ff7a1f66 40%,#ff7a1f00 70%)}
 @keyframes xm-flicker{0%{transform:scale(.92)}22%{transform:scale(1.06)}41%{transform:scale(.97)}63%{transform:scale(1.09)}80%{transform:scale(.94)}100%{transform:scale(1.04)}}
 canvas.xm-snowc{width:100%;height:100%}
-.xm-live1{-webkit-mask:url(/images/rips_scene/christmas/cabinet-mask.webp) 0 0/100% 100% no-repeat;mask:url(/images/rips_scene/christmas/cabinet-mask.webp) 0 0/100% 100% no-repeat}
 canvas.xm-banner{width:calc(var(--u) * 8.887);height:calc(var(--u) * 12.012);top:calc(var(--u) * 14.355)}
 .xm-bonfire{left:calc(var(--u) * 24.8);top:calc(var(--u) * 30.9);width:calc(var(--u) * 8.4);height:calc(var(--u) * 13);transform-origin:50% 82%;will-change:transform,opacity;
   -webkit-mask:linear-gradient(#000 0,#000 76%,transparent 91%);mask:linear-gradient(#000 0,#000 76%,transparent 91%)}

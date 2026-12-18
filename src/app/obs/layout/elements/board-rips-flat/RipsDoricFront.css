@@ -46,3 +46,71 @@
 @media (prefers-reduced-motion: reduce) {
     .rfb-doric-1 .rfb-doric-gloss { animation: none; transform: translate3d(-12%,0,0); }
 }
+
+/* ---- christmas_auto (RipsDoricFront theme="christmas"): same tier frames/GPU gold, festive stones ----
+   Built for a phone: a cell is ~43 pt on Whatnot, so motifs are big, soft and few (2 per tile, low
+   contrast — fine high-contrast texture turns to encoder mush), nothing extra moves, and every stone
+   has a light spot behind the logo so red logos read on the wrap and dark logos on the pine.
+   Patterns are inline SVG tiles sized per cell by the component's inline background-size and
+   anchored to canvas coordinates like the marble, so they run on across neighbouring cells. */
+.rfb-xmas .rfb-doric-stone { filter: none; }
+.rfb-xmas .rfb-doric-stone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 52%, var(--xm-spot) 0, var(--xm-spot) 22%, transparent 56%);
+}
+.rfb-xmas-1 .rfb-doric-stone {
+    --xm-spot: #ffe7c2c8;
+    background-color: #b0182a;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M75 75L75 35M75 53L66 44M75 53L84 44M75 75L110 55M94 64L97 52M94 64L106 67M75 75L110 95M94 86L106 83M94 86L97 98M75 75L75 115M75 97L84 106M75 97L66 106M75 75L40 95M56 86L53 98M56 86L44 83M75 75L40 55M56 64L44 67M56 64L53 52' stroke='%23f3c766' stroke-width='7' stroke-linecap='round' fill='none' opacity='0.32'/%3E%3Cpath d='M225 225L225 185M225 203L216 194M225 203L234 194M225 225L260 205M244 214L247 202M244 214L256 217M225 225L260 245M244 236L256 233M244 236L247 248M225 225L225 265M225 247L234 256M225 247L216 256M225 225L190 245M206 236L203 248M206 236L194 233M225 225L190 205M206 214L194 217M206 214L203 202' stroke='%23f3c766' stroke-width='7' stroke-linecap='round' fill='none' opacity='0.32'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 14px 3px #4a040b, inset 6px 6px 18px #e2404a55;
+}
+.rfb-xmas-2 .rfb-doric-stone {
+    --xm-spot: #ffffffb0;
+    background-color: #d3e3f4;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M75 75L75 31M75 51L65 41M75 51L85 41M75 75L113 53M96 63L100 49M96 63L110 67M75 75L113 97M96 87L110 83M96 87L100 101M75 75L75 119M75 99L85 109M75 99L65 109M75 75L37 97M54 87L50 101M54 87L40 83M75 75L37 53M54 63L40 67M54 63L50 49' stroke='%23ffffff' stroke-width='8' stroke-linecap='round' fill='none' opacity='0.6'/%3E%3Cpath d='M225 225L225 181M225 201L215 191M225 201L235 191M225 225L263 203M246 213L250 199M246 213L260 217M225 225L263 247M246 237L260 233M246 237L250 251M225 225L225 269M225 249L235 259M225 249L215 259M225 225L187 247M204 237L200 251M204 237L190 233M225 225L187 203M204 213L190 217M204 213L200 199' stroke='%23ffffff' stroke-width='8' stroke-linecap='round' fill='none' opacity='0.6'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 14px 2px #6f8db8, inset 6px 6px 18px #ffffffaa;
+}
+.rfb-xmas-3 .rfb-doric-stone {
+    --xm-spot: #e6f1e6b8;
+    background-color: #2f6b49;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M75 35L105 99L45 99Z' fill='%230f3322' opacity='.35'/%3E%3Cpath d='M225 185L255 249L195 249Z' fill='%230f3322' opacity='.35'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 14px 3px #0b2416, inset 6px 6px 18px #5c9a7466;
+}
+/* Gold ribbon cross under the logo, inside the stone's octagon; the bow is in the frame art. Bands
+   are wide enough (16% of the cell) to stay a solid gold cross at phone size. */
+.rfb-xmas-ribbon {
+    position: absolute;
+    inset: 3%;
+    z-index: 1;
+    clip-path: polygon(19% 0,81% 0,100% 19%,100% 81%,81% 100%,19% 100%,0 81%,0 19%);
+    background:
+        linear-gradient(90deg, transparent 42%, #7a4c0c 42%, #f2c24e 44.5%, #fff0a8 48%, #e0a93a 53%, #8c5a10 57.5%, transparent 58%),
+        linear-gradient(180deg, transparent 42%, #7a4c0c 42%, #f2c24e 44.5%, #fff0a8 48%, #e0a93a 53%, #8c5a10 57.5%, transparent 58%);
+    filter: drop-shadow(0 0 2px #3e0308);
+}
+
+/* Christmas tier-1 gold gleam: a bright band sweeping across the frame's gold every few seconds, then
+   resting. Masked to the gold only (gold-gleam-mask.png: snow, holly and berries excluded), animated
+   by transform only. Every gold tile runs the same clock, so they gleam together like the Olympus set. */
+.rfb-xmas-gleam {
+    position: absolute;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask: url(/images/rips_tiles/christmas/gold-gleam-mask.png) 0 0 / 100% 100% no-repeat;
+    mask: url(/images/rips_tiles/christmas/gold-gleam-mask.png) 0 0 / 100% 100% no-repeat;
+}
+.rfb-xmas-gleam > i {
+    position: absolute;
+    inset: -30% -70%;
+    background: linear-gradient(112deg, transparent 36%, #fff4d040 43%, #fffbeaaa 47.5%, #ffffff 50%, #fffbeaaa 52.5%, #fff4d040 57%, transparent 64%);
+    transform: translateX(-34%);
+    animation: rfb-xmas-gleam 5.2s cubic-bezier(.45, 0, .55, 1) infinite;
+    will-change: transform;
+}
+@keyframes rfb-xmas-gleam {
+    0% { transform: translateX(-34%); }
+    46%, 100% { transform: translateX(34%); }
+}
+@media (prefers-reduced-motion: reduce) { .rfb-xmas-gleam > i { animation: none; opacity: 0; } }

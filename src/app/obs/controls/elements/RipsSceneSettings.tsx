@@ -44,7 +44,6 @@ const WEATHER_LABEL: Record<(typeof XM_WEATHERS)[number], string> = {
 const TOGGLES: Array<[keyof ChristmasRecipe, string]> = [
     ['snow', 'Snow'],
     ['clouds', 'Clouds'],
-    ['mist', 'Low mist'],
     ['aurora', 'Northern lights'],
     ['banners', 'Banner sway'],
     ['sparks', 'Fire sparks'],
@@ -100,6 +99,12 @@ export default function RipsSceneSettings({elementKey, element, onPatchElement}:
                         <select id={id('weather')} className="form-select form-select-sm w-auto" value={xm.weather} onChange={(e) => setXm({weather: e.target.value as ChristmasRecipe['weather']})}>
                             {XM_WEATHERS.map((v) => <option key={v} value={v}>{WEATHER_LABEL[v]}</option>)}
                         </select>
+                    </div>
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <label className="small mb-0" htmlFor={id('scale')}>Scenery size</label>
+                        <input id={id('scale')} type="range" className="form-range" style={{width: 160}} min={0.75} max={1} step={0.01} value={xm.artScale}
+                            onChange={(e) => setXm({artScale: Number(e.target.value)})}/>
+                        <span className="small">{Math.round(xm.artScale * 100)}% — smaller leaves more sky on top (under Whatnot&apos;s header)</span>
                     </div>
                     <div className="form-check mb-1">
                         <input id={id('calm')} type="checkbox" className="form-check-input" checked={xm.calm} onChange={(e) => setXm({calm: e.target.checked})}/>

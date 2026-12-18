@@ -1,15 +1,15 @@
 'use client'
 
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
-import {DORIC_FRAME} from './doricMaterials'
 import {createDoricGoldRenderer} from './doricGoldRenderer'
 import {updateGoldState, visibleGoldCells, type GoldCell, type GoldState} from './doricGoldState'
 
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-type Props = {cells: readonly GoldCell[]; cellPx: number; cols: number; rows: number; left: number; top: number}
+// `frameSrc`: the tier-1 frame art to light. Olympus (marble_auto) only; Christmas uses a CSS gleam.
+type Props = {frameSrc: string; cells: readonly GoldCell[]; cellPx: number; cols: number; rows: number; left: number; top: number}
 
-export function RipsGoldOverlay({cells, cellPx, cols, rows, left, top}: Props) {
+export function RipsGoldOverlay({frameSrc, cells, cellPx, cols, rows, left, top}: Props) {
     const ref = useRef<HTMLCanvasElement>(null)
     const states = useRef(new Map<number, GoldState>())
     const dimensions = useRef({cellPx, cols, rows})
@@ -60,7 +60,7 @@ export function RipsGoldOverlay({cells, cellPx, cols, rows, left, top}: Props) {
             catch {canvas.dataset.goldState = 'fallback'} // Full static frame stays visible.
         }
         image.onerror = () => {canvas.dataset.goldState = 'fallback'}
-        image.src = DORIC_FRAME[1]
+        image.src = frameSrc
         const observer = new IntersectionObserver(([entry]) => {inView = entry.isIntersecting; refresh()})
         observer.observe(canvas)
         const contextLost = (event: Event) => {event.preventDefault(); lost = true; canvas.dataset.goldState = 'lost'; stop()}
@@ -83,7 +83,7 @@ export function RipsGoldOverlay({cells, cellPx, cols, rows, left, top}: Props) {
             renderer?.clear()
             renderer?.dispose()
         }
-    }, [generation])
+    }, [generation, frameSrc])
 
     return <canvas ref={ref} className="rfb-doric-gold" aria-hidden="true" data-gold-state="loading" style={{left, top, width: cols * cellPx, height: rows * cellPx}} />
 }
