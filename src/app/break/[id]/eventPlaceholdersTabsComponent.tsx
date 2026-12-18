@@ -4,6 +4,7 @@ import {EventPlaceholdersComponent} from "@/app/break/[id]/eventPlaceholdersComp
 import {WhatnotSoldEventPlaceholdersComponent} from "@/app/break/[id]/whatnotSoldEventPlaceholdersComponent";
 import {getGiveawayType, isGiveaway} from "@/app/utils/whatnot_product";
 import {Teams} from "@/app/common/teams";
+import {mobTrace} from "@/app/common/mobTrace";
 
 const Tabs = [
     'Events',
@@ -29,6 +30,7 @@ interface WhatnotSoldEvent {
     price: number
     customer: string
     name: string
+    traceId?: string
 }
 
 export const EventPlaceholdersTabsComponent: FC<EventPlaceholdersTabsProps> = (props) => {
@@ -55,11 +57,16 @@ export const EventPlaceholdersTabsComponent: FC<EventPlaceholdersTabsProps> = (p
     useEffect(() => {
         if (newEvent) {
             if (isGiveaway(newEvent.name)) {
+                mobTrace('F4.match', 'OK', `"${newEvent.name}" classified as giveaway (type ${getGiveawayType(newEvent.name)}), customer ${newEvent.customer}`, undefined, newEvent.traceId)
                 props.saveNewGiveawayCustomer(newEvent.customer, getGiveawayType(newEvent.name))
             } else {
                 const matchedTeam = props.autoFill
                     ? Teams.find(t => newEvent.name.includes(t))
                     : undefined
+                mobTrace('F4.match', 'OK', matchedTeam && props.onAutoFill
+                    ? `"${newEvent.name}" matched team ${matchedTeam}, auto-fill to ${newEvent.customer} $${newEvent.price}`
+                    : `"${newEvent.name}" not a giveaway, queued as manual Whatnot event (${props.autoFill ? 'no team name in title' : 'auto-fill off'})`,
+                    undefined, newEvent.traceId)
                 if (matchedTeam && props.onAutoFill) {
                     props.onAutoFill(matchedTeam, newEvent.customer, newEvent.price)
                 } else {
@@ -87,7 +94,9 @@ export const EventPlaceholdersTabsComponent: FC<EventPlaceholdersTabsProps> = (p
     }, []);
 
     function handleWhatnotSoldEvent(e: CustomEvent) {
-        let newEvent: WhatnotSoldEvent = e.detail.event
+        const raw = e.detail.event
+        // pick known fields only so the _mob trace envelope never reaches state/backend
+        const newEvent: WhatnotSoldEvent = {price: raw.price, customer: raw.customer, name: raw.name, traceId: raw._mob?.id}
         setNewEvent(newEvent)
     }
 
