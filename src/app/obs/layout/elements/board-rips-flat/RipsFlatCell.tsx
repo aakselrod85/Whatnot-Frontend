@@ -3,11 +3,16 @@ import {Event} from '@/app/entity/entities'
 import {Exposure} from '../board-flat/tiles/types'
 import {Manifest} from '../board-flat/tiles/manifest'
 import {CellSkin} from '../board-flat/CellSkin'
-import {RipsDoricFront} from './RipsDoricFront'
+import {IsTeam, TeamIconSrc} from '@/app/common/teams'
+import {sportsLogoFilter} from '@/app/obs/sport_style/logoFilter'
+import {ripsTierOf, type RipsTier} from './ripsOrder'
 import './RipsFlatCell.css'
 
-// marble_auto uses the approved Doric tier frames, red-veined marble and sports logos.
-// Other sets and the saved tileSet values keep their existing behavior.
+// 'marble_auto': a stone, the team's sports logo and a frame per team tier (ripsOrder.ts, 1 = best),
+// all full-cell layers. The look per tier is the Doric set: gold / silver / bronze frames
+// (public/images/rips_tiles/doric/, baked to one shared box by scripts/rips-tiles/doric/bake-frames.cjs,
+// so each is a plain full-cell <img>), marble for tiers 1-2 and limestone for 3 (RipsFlatCell.css).
+// Tier 1 also gets a CSS gleam over its gold. Other sets keep their existing behaviour.
 export const RIPS_TILE_SETS = ['veined', 'clean', 'icons', 'marble_auto'] as const
 export type RipsTileSet = typeof RIPS_TILE_SETS[number]
 export const DEFAULT_RIPS_TILE_SET: RipsTileSet = 'veined'
@@ -15,7 +20,16 @@ export const DEFAULT_RIPS_TILE_SET: RipsTileSet = 'veined'
 const tileSrc = (set: RipsTileSet, team: string) =>
     set === 'icons' ? `/images/new_teams/${team}.png` : `/images/rips_tiles/${set}/${team}.png`
 
-// Canvas coordinates anchor the per-tier material texture.
+const DORIC = '/images/rips_tiles/doric'
+export const MARBLE_AUTO_TIER_FRAME: Record<RipsTier, string> = {
+    1: `${DORIC}/gold-frame.png`,
+    2: `${DORIC}/silver-frame.png`,
+    3: `${DORIC}/bronze-frame.png`,
+}
+export const MARBLE_AUTO_PRELOAD = [...Object.values(MARBLE_AUTO_TIER_FRAME), `${DORIC}/gold-gleam-mask.png`, `${DORIC}/marble.png`, `${DORIC}/limestone.png`]
+
+// Canvas px of a cell's top-left corner: the stone's veins are anchored to the canvas, so they run
+// on across neighbours and stay put when the board moves.
 export type MarbleOrigin = {x: number; y: number}
 
 // Back-face style (README "Rips board marble tiles", "Back"), independent of `tileSet` — any front
@@ -147,7 +161,7 @@ export const RipsFlatCell: FC<Props> = ({event, manifest, exposure, styleId, tie
             <div className={`rfb-cell-content ${contentClass}`} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setAnimating(false) }}>
                 <div className="rfb-face rfb-front">
                     {tileSet === 'marble_auto' ? (
-                        <RipsDoricFront team={event.team} cellPx={cellPx} origin={marbleOrigin} sold={flipped} />
+                        <MarbleAutoFront team={event.team} cellPx={cellPx} origin={marbleOrigin} />
                     ) : (
                         <div className={tileSet === 'icons' ? 'rfb-tile' : 'rfb-tile rfb-tile-stone'}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element */}
@@ -188,6 +202,31 @@ export const RipsFlatCell: FC<Props> = ({event, manifest, exposure, styleId, tie
                     </video>
                 </div>
             )}
+        </div>
+    )
+}
+
+// 'marble_auto' front. The vein sheet is about one stone wide (the stone is inset 3% of the cell).
+function MarbleAutoFront({team, cellPx, origin}: {team: string; cellPx: number; origin?: MarbleOrigin}) {
+    const tier = ripsTierOf(team)
+    const sheetPx = cellPx * 0.94 * 1.12
+    return (
+        <div className={`rfb-tile rfb-tile-stone rfb-doric rfb-doric-${tier}`}>
+            <div className="rfb-doric-stone" style={{
+                backgroundSize: `${sheetPx}px ${sheetPx}px`,
+                backgroundPosition: `${-((origin?.x ?? 0) + cellPx * 0.03)}px ${-((origin?.y ?? 0) + cellPx * 0.03)}px`,
+            }}>
+                <div className="rfb-doric-gloss" />
+            </div>
+            {IsTeam(team) || team === 'Miscellaneous' ? (
+                // eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element
+                <img className="rfb-doric-logo" src={TeamIconSrc(team)} alt={team} style={{filter: sportsLogoFilter(cellPx)}} />
+            ) : (
+                <span className="rfb-doric-label" style={{fontSize: cellPx * 0.14}}>{team}</span>
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element -- plain <img>, same as every other layout element */}
+            <img className="rfb-doric-frame" src={MARBLE_AUTO_TIER_FRAME[tier]} alt="" />
+            {tier === 1 && <span className="rfb-doric-gleam" aria-hidden="true"><i /></span>}
         </div>
     )
 }
