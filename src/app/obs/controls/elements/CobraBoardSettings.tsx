@@ -29,10 +29,11 @@
 
 import {useEffect, useState} from 'react'
 import {getEndpoints, post} from '@/app/lib/backend'
-import {Series, WidgetPreset} from '@/app/entity/entities'
+import {WidgetPreset, WNBreak} from '@/app/entity/entities'
 import type {DurableCue} from '@/app/obs/layout/schema'
 import {useSettingWrite} from './useSettingWrite'
 import {useBoardPriceRanges} from './useBoardPriceRanges'
+import {BUILD_NOTE, useBreakSeries} from './useBreakSeries'
 import BoardPriceRangesCard, {TIER_ALIASES} from './BoardPriceRangesCard'
 
 function parsePrice(val: string): [string, string] {
@@ -55,9 +56,9 @@ interface PresetValue {
     ranges: Record<string, number>
 }
 
-export default function CobraBoardSettings({channelId, seriesId, onFireCue}: {
+export default function CobraBoardSettings({channelId, activeBreak, onFireCue}: {
     channelId: number
-    seriesId?: number | null
+    activeBreak?: WNBreak | null
     onFireCue?: (cue: DurableCue) => void
 }) {
     // ---- Board: Price Ranges (unchanged; extracted into useBoardPriceRanges.ts) -----------------
@@ -66,38 +67,22 @@ export default function CobraBoardSettings({channelId, seriesId, onFireCue}: {
 
     // ---- Series: Side Cards Price ---------------------------------------------------------------
 
-    const [series, setSeries] = useState<Series | null>(null)
+    const {series, setSeries, updateSeries, writeError} = useBreakSeries(activeBreak)
+    const isBuild = series?.source === 'build'
     const [priceFrom, setPriceFrom] = useState('')
     const [priceTo, setPriceTo] = useState('')
     const {save: writePrice, saving: priceSaving, status: priceStatus, reset: resetPriceStatus} = useSettingWrite(onFireCue)
 
     useEffect(() => {
-        if (!seriesId) {
-            setSeries(null)
-            setPriceFrom('')
-            setPriceTo('')
-            return
-        }
-        post(getEndpoints().series_get, {id: seriesId})
-            .then((d: Series) => {
-                if (!d || 'error' in d) return
-                setSeries(d)
-                const [f, t] = parsePrice(d.default_price ?? '')
-                setPriceFrom(f)
-                setPriceTo(t)
-            })
-    }, [seriesId])
+        const [f, t] = parsePrice(series?.default_price ?? '')
+        setPriceFrom(f)
+        setPriceTo(t)
+    }, [series?.default_price])
 
     async function saveDefaultPrice() {
-        if (!seriesId || !series || (priceTo && !priceFrom)) return
+        if (!series || isBuild || (priceTo && !priceFrom)) return
         const built = buildPrice(priceFrom, priceTo)
-        const result = await writePrice('series', () => post(getEndpoints().series_update, {
-            id: seriesId,
-            name: series.name,
-            used_cards: series.used_cards,
-            total_cards: series.total_cards,
-            default_price: built,
-        }))
+        const result = await writePrice('series', () => updateSeries(series, {default_price: built}))
         if (result.ok) {
             setSeries(prev => prev ? {...prev, default_price: built} : prev)
         }
@@ -152,10 +137,10 @@ export default function CobraBoardSettings({channelId, seriesId, onFireCue}: {
         }
 
         const lines = [`Apply preset "${preset.name}"? This overwrites current settings.`, '']
-        if (seriesId && series) {
+        if (series && !isBuild) {
             lines.push(`Side Cards Price: ${buildPrice(priceFrom, priceTo) || '—'} → ${buildPrice(parsed.price_from, parsed.price_to) || '—'}`)
         } else {
-            lines.push('Side Cards Price: skipped (no active series).')
+            lines.push(isBuild ? 'Side Cards Price: skipped (planned show).' : 'Side Cards Price: skipped (no active series).')
         }
         Object.entries(parsed.ranges ?? {}).forEach(([tierId, v]) => {
             const current = rangeEdits[tierId] ?? priceRanges.find(r => r.tier_id === tierId)?.price_from ?? '—'
@@ -169,15 +154,9 @@ export default function CobraBoardSettings({channelId, seriesId, onFireCue}: {
     async function confirmApply(parsed: PresetValue) {
         setApplying(true)
         try {
-            if (seriesId && series) {
+            if (series && !isBuild) {
                 const built = buildPrice(parsed.price_from, parsed.price_to)
-                const result = await writePrice('series', () => post(getEndpoints().series_update, {
-                    id: seriesId,
-                    name: series.name,
-                    used_cards: series.used_cards,
-                    total_cards: series.total_cards,
-                    default_price: built,
-                }))
+                const result = await writePrice('series', () => updateSeries(series, {default_price: built}))
                 if (result.ok) {
                     setSeries(prev => prev ? {...prev, default_price: built} : prev)
                     setPriceFrom(parsed.price_from)
@@ -202,8 +181,14 @@ export default function CobraBoardSettings({channelId, seriesId, onFireCue}: {
             <div className="card" style={{minWidth: '220px'}}>
                 <div className="card-body">
                     <h6 className="card-title">Series: Side Cards Price</h6>
-                    {!seriesId && <div className="text-secondary small">No active series on the current break.</div>}
-                    {seriesId && (
+                    {!series && <div className="text-secondary small">No active series on the current break.</div>}
+                    {series && isBuild && (
+                        <div>
+                            <div className="fw-bold">{series.default_price || '—'}</div>
+                            <div className="text-secondary small">{BUILD_NOTE}</div>
+                        </div>
+                    )}
+                    {series && !isBuild && (
                         <div className="d-flex align-items-center gap-2">
                             <input
                                 type="number"
@@ -230,7 +215,7 @@ export default function CobraBoardSettings({channelId, seriesId, onFireCue}: {
                                 {priceSaving ? 'Saving…' : 'Save'}
                             </button>
                             {priceStatus === 'ok' && <span className="text-success small">Saved</span>}
-                            {priceStatus === 'error' && <span className="text-danger small">Error</span>}
+                            {priceStatus === 'error' && <span className="text-danger small">{writeError ?? 'Error'}</span>}
                         </div>
                     )}
                 </div>

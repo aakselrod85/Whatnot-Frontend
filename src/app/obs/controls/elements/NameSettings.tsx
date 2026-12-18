@@ -13,50 +13,41 @@
 // change to re-derive it.
 
 import {useEffect, useState} from 'react'
-import {getEndpoints, post} from '@/app/lib/backend'
-import type {SeriesWithCount} from '@/app/entity/entities'
+import type {WNBreak} from '@/app/entity/entities'
 import type {DurableCue} from '@/app/obs/layout/schema'
 import {useSettingWrite} from './useSettingWrite'
+import {BUILD_NOTE, useBreakSeries} from './useBreakSeries'
 
-export default function NameSettings({seriesId, onFireCue}: {
-    seriesId?: number | null
+export default function NameSettings({activeBreak, onFireCue}: {
+    activeBreak?: WNBreak | null
     onFireCue?: (cue: DurableCue) => void
 }) {
-    const [series, setSeries] = useState<SeriesWithCount | null>(null)
+    const {series, setSeries, updateSeries} = useBreakSeries(activeBreak)
     const [name, setName] = useState('')
     const {save: writeSetting, saving, status, reset} = useSettingWrite(onFireCue)
 
-    useEffect(() => {
-        if (!seriesId) {
-            setSeries(null)
-            setName('')
-            return
-        }
-        post(getEndpoints().series_get, {id: seriesId})
-            .then((d: SeriesWithCount) => {
-                if (!d || 'error' in d) return
-                setSeries(d)
-                setName(d.name ?? '')
-            })
-    }, [seriesId])
+    useEffect(() => { setName(series?.name ?? '') }, [series?.name])
 
     async function save() {
-        if (!seriesId || !series || !name.trim()) return
+        if (!series || series.source === 'build' || !name.trim()) return
         const trimmed = name.trim()
-        const result = await writeSetting('series', () => post(getEndpoints().series_update, {
-            id: seriesId,
-            name: trimmed,
-            used_cards: series.used_cards,
-            total_cards: series.total_cards,
-            default_price: series.default_price,
-        }))
+        const result = await writeSetting('series', () => updateSeries(series, {name: trimmed}))
         if (result.ok) {
             setSeries((prev) => (prev ? {...prev, name: trimmed} : prev))
         }
     }
 
-    if (!seriesId) {
+    if (!series) {
         return <div className="text-secondary small">No active series on the current break.</div>
+    }
+
+    if (series.source === 'build') {
+        return (
+            <div className="d-flex flex-column">
+                <div className="fw-bold">{series.name}</div>
+                <div className="text-secondary small">{BUILD_NOTE}</div>
+            </div>
+        )
     }
 
     return (
@@ -67,11 +58,10 @@ export default function NameSettings({seriesId, onFireCue}: {
                 className="form-control form-control-sm"
                 style={{width: '160px'}}
                 value={name}
-                disabled={!series}
                 onChange={(e) => { setName(e.target.value); reset() }}
                 onKeyDown={(e) => { if (e.key === 'Enter') save() }}
             />
-            <button className="btn btn-sm btn-primary" onClick={save} disabled={!series || saving || !name.trim()}>
+            <button className="btn btn-sm btn-primary" onClick={save} disabled={saving || !name.trim()}>
                 {saving ? 'Saving…' : 'Save'}
             </button>
             {status === 'ok' && <span className="text-success small">Saved</span>}

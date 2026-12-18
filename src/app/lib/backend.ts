@@ -15,29 +15,18 @@ export function getEndpoints()  {
     return {
         channel_get: "/api/channel",
         channel_get_all: "/api/channels",
-        channel_add: "/api/channel/add",
-        channel_delete: "/api/channel/delete",
         channel_update: "/api/channel/update",
         channel_by_stream: "/api/channel/by_stream",
 
         stream_get_all: "/api/channel/streams",
-        stream_add: "/api/stream/add",
         stream_delete: "/api/stream/delete",
         stream_get: "/api/stream",
-        whatnot_shows: "/api/whatnot/shows",
-        stream_set_whatnot_show: "/api/stream/set_whatnot_show",
-        stream_whatnot_orders: "/api/stream/whatnot_orders",
-        stream_reconcile: "/api/stream/reconcile",
-        stream_reconciliation: "/api/stream/reconciliation",
-        reconciliation_save_manual_map: "/api/reconciliation/save_manual_map",
-        reconciliation_get: "/api/reconciliation/get",
         stream_set_status: "/api/stream/set_status",
         stream_breaks: "/api/stream/breaks",
         stream_usernames: "/api/stream/usernames",
         stream_set_active_break: "/api/stream/set_active_break",
 
         break_get: "/api/break",
-        break_add: "/api/break/add",
         break_delete: "/api/break/delete",
         break_update: "/api/break/update",
         break_events: "/api/break/events",
@@ -82,6 +71,22 @@ export function getEndpoints()  {
         photo_mark_sold:       "/api/photo/mark_sold",
         photo_board:           "/api/photo/board",
         photo_rotate:          "/api/photo/rotate",
+
+        board_hit:             "/api/board/hit",
+        break_hits:            "/api/break/hits",
+        break_build:           "/api/break/build",
+        break_team_prices:     "/api/break/team_prices",
+        // series-to-build-phase2-plan.md §7 — break-keyed reads/writes that answer from the planned
+        // show (MOB AIO build) when there is one, else from the break's series.
+        break_series:                   "/api/break/series",
+        break_series_update:            "/api/break/series/update",
+        break_boxes_per_break:          "/api/break/boxes_per_break",
+        break_boxes_per_break_update:   "/api/break/boxes_per_break/update",
+        break_price_ranges:             "/api/break/price_ranges",
+        break_confirm_hits:    "/api/break/confirm_hits",
+        break_hit_remove:      "/api/break/hit/remove",
+        break_spot_hit:        "/api/break/spot_hit",
+        stream_fill_hit_buyers: "/api/stream/fill_hit_buyers",
 
         break_set_series:      "/api/break/set_series",
 
@@ -142,6 +147,36 @@ async function getEnvVar(): Promise<string> {
 export function isBackendFailure(resp: unknown): boolean {
     if (resp === null || typeof resp !== 'object') return true
     return 'error' in (resp as Record<string, unknown>) && Object.keys(resp as object).length === 1
+}
+
+// Like post(), but keeps the backend's `{data, error}` envelope so the operator-readable `error`
+// text (e.g. the break-switch block message) can reach the UI. Never throws: failures resolve to
+// `{data: undefined, error: <message>}`.
+export async function postChecked<T = any>(endpoint: string, body: {}): Promise<{data: T | undefined, error: string | null}> {
+    try {
+        const host = await getEnvVar()
+        const response = await fetch(getUrl(host, endpoint), {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": getBasicAuth(),
+            },
+            body: JSON.stringify(body),
+        })
+        const text = await response.text()
+        if (text === "") return {data: undefined, error: response.ok ? null : `Request failed (${response.status})`}
+        let json: any
+        try {
+            json = JSON.parse(text)
+        } catch {
+            return {data: undefined, error: `Request failed (${response.status})`}
+        }
+        if (json?.error) return {data: json.data, error: String(json.error)}
+        if (!response.ok) return {data: json?.data, error: `Request failed (${response.status})`}
+        return {data: json?.data, error: null}
+    } catch (e: any) {
+        return {data: undefined, error: String(e?.message ?? e)}
+    }
 }
 
 export async function post(endpoint: string, data: {}) {

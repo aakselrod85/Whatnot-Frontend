@@ -25,10 +25,12 @@ export const DEFAULT_BADGE_FONT_SIZE = 40
 import {rangeLabel} from '@/app/lib/priceRange'
 
 export function PriceRangesElement({element}: ElementProps) {
-    const {series, seriesPriceRanges} = useLayoutData()
+    const {seriesPriceRanges} = useLayoutData()
 
     if (element.kind !== 'priceRanges') return null
-    if (series?.kind !== 'price_ranges' || seriesPriceRanges.length === 0) return null
+    // Rows come from the break-keyed route: a `price_ranges` series, or (for a MOB AIO build, whose
+    // `series.kind` is 'cards') lines calculated from the planned show. Non-empty is the only test.
+    if (seriesPriceRanges.length === 0) return null
 
     const labelFontSize = element.labelFontSize ?? DEFAULT_LABEL_FONT_SIZE
     const badgeFontSize = element.badgeFontSize ?? DEFAULT_BADGE_FONT_SIZE

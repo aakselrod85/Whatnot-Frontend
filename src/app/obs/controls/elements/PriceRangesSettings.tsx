@@ -13,35 +13,33 @@
 // layout's `priceRanges` element refetches immediately (see useLayoutData.tsx) instead of waiting
 // for its next poll.
 
-import {useEffect, useState} from 'react'
-import {getEndpoints, post} from '@/app/lib/backend'
-import type {Series} from '@/app/entity/entities'
+import type {WNBreak} from '@/app/entity/entities'
 import type {DurableCue, Element} from '@/app/obs/layout/schema'
 import {DEFAULT_BADGE_FONT_SIZE, DEFAULT_LABEL_FONT_SIZE} from '@/app/obs/layout/elements/price-ranges/PriceRangesElement'
 import SeriesPriceRangesEditor from '@/app/component/seriesPriceRangesEditor'
 import {useSettingWrite} from './useSettingWrite'
+import {useBreakPriceRanges, useBreakSeries} from './useBreakSeries'
+import CalculatedRanges from './CalculatedRanges'
 import type {PatchElement} from './ElementBlock'
 
 type Props = {
     elementKey: string
     element: Element
     onPatchElement: PatchElement
-    seriesId?: number | null
+    activeBreak?: WNBreak | null
     onFireCue?: (cue: DurableCue) => void
 }
 
-export default function PriceRangesSettings({elementKey, element, onPatchElement, seriesId, onFireCue}: Props) {
-    const [series, setSeries] = useState<Series | null>(null)
+export default function PriceRangesSettings({elementKey, element, onPatchElement, activeBreak, onFireCue}: Props) {
+    const {series} = useBreakSeries(activeBreak)
+    const rows = useBreakPriceRanges(activeBreak)
     const {save: writeSetting} = useSettingWrite(onFireCue)
-
-    useEffect(() => {
-        if (!seriesId) {
-            setSeries(null)
-            return
-        }
-        post(getEndpoints().series_get, {id: seriesId})
-            .then((d: Series) => { if (d && !('error' in d)) setSeries(d) })
-    }, [seriesId])
+    // The break's own `price_ranges` series takes over from planned-show lines when attached.
+    const breakSeriesId = activeBreak?.series_id ?? null
+    const attached = !!breakSeriesId && (
+        (series?.source !== 'build' && series?.kind === 'price_ranges') || rows.some((r) => r.series_id !== 0)
+    )
+    const seriesId = attached ? breakSeriesId : null
 
     const pr = element.kind === 'priceRanges' ? element : null
     const labelFontSize = pr?.labelFontSize ?? DEFAULT_LABEL_FONT_SIZE
@@ -86,7 +84,18 @@ export default function PriceRangesSettings({elementKey, element, onPatchElement
         </div>
     )
 
-    if (!seriesId) {
+    if (!attached && series?.source === 'build') {
+        return (
+            <div className="d-flex flex-column gap-2">
+                {fontSizeInputs}
+                {rows.length > 0
+                    ? <CalculatedRanges rows={rows}/>
+                    : <div className="text-secondary small">The planned show has no price lines.</div>}
+            </div>
+        )
+    }
+
+    if (!activeBreak?.series_id) {
         return (
             <div className="d-flex flex-column gap-2">
                 {fontSizeInputs}
@@ -104,7 +113,7 @@ export default function PriceRangesSettings({elementKey, element, onPatchElement
         )
     }
 
-    if (series.kind !== 'price_ranges') {
+    if (!attached) {
         return (
             <div className="d-flex flex-column gap-2">
                 {fontSizeInputs}
@@ -120,7 +129,7 @@ export default function PriceRangesSettings({elementKey, element, onPatchElement
         <div className="d-flex flex-column gap-2">
             {fontSizeInputs}
             <SeriesPriceRangesEditor
-                seriesId={seriesId}
+                seriesId={seriesId as number}
                 // useSettingWrite returns {ok, data} rather than the raw response; the editor decides
                 // success by the raw `{error}` shape, so unwrap here and hand a failure back in that shape.
                 onWrite={(write) => writeSetting('seriesPriceRanges', write).then((r) => r.ok ? r.data : {error: true})}

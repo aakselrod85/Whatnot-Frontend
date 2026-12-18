@@ -62,6 +62,8 @@ export interface Series {
     used_cards: number
     default_price: string
     kind: SeriesKind
+    // Set by the break-keyed routes only: 'build' = answered from the planned show (id 0).
+    source?: 'build' | 'series'
 }
 
 // One row of a `price_ranges` series' contents (series-price-ranges-plan.md §1.2): "how many cards
@@ -116,6 +118,50 @@ export interface Photo {
     art_bounds: Bounds | null
     label_bounds: Bounds | null
     label_text: LabelText | null
+    // Build cards (series-to-build-plan.md §8.1); all omitted for old-path photos. For them `id` is
+    // an inventory item id, `series_id` is 0 and `thumbnail` is "".
+    source?: 'build'
+    box_code?: string
+    hit_break_id?: number
+    hit_break_number?: number
+    hit_status?: 'pending' | 'confirmed'
+    hit_id?: number
+    /** The hit has its buyer filled and can no longer be removed. */
+    hit_locked?: boolean
+}
+
+export interface BoardHitRow {
+    id: number
+    description: string
+    team: string
+    url: string
+    status: 'pending' | 'confirmed'
+    /** Buyer filled: the hit can no longer be removed. */
+    locked?: boolean
+    /** 'manual' = a side-card hit or one typed in MOB AIO: listed only, removed in MOB AIO. */
+    source?: 'board' | 'manual'
+    /** The buyer, when one is set. */
+    username?: string
+    /** The spot of a side-card hit (manual + spot_id = made on the controls page, removable there). */
+    spot_id?: number | null
+}
+
+export interface BreakHitsResponse {
+    hits: BoardHitRow[]
+    pending: number
+}
+
+export interface UnresolvedHit {
+    hit_id: number
+    description: string
+    reason: string
+}
+
+export interface ConfirmHitsResponse {
+    success: boolean
+    confirmed: number
+    filled: number
+    unresolved: UnresolvedHit[] | null
 }
 
 export type LabelText = { kind: string; rows: [string, string][] }
@@ -131,6 +177,8 @@ export type StreamStatus = 'planned' | 'live' | 'ended' | 'failed_to_verify' | '
 export interface WNStream {
     id: number
     created_at: number
+    /** When the show runs (started, else scheduled, else created), ms. Sent by the channel stream list. */
+    show_at?: number
     name: string
     is_ended: boolean
     active_break_id: number | null
@@ -295,49 +343,9 @@ export interface LayoutImage {
 }
 
 export interface WhatnotShow { id: string; title: string; status: string; scheduled_start_at: string | null; ended_at: string | null }
-export interface WhatnotShowsResponse { shows: WhatnotShow[]; next_cursor?: string; has_more?: boolean }
 export interface WhatnotBreakOrder { order_id: string; team: string; username: string; price: number; created_at: string }
 export interface WhatnotBreakOrders { name: string; orders: WhatnotBreakOrder[] }
 export interface WhatnotGiveawayOrder { order_id: string; title: string; username: string; created_at: string }
 export interface WhatnotUnparsedOrder { order_id: string; title: string; username: string; price: number; created_at: string }
 export interface WhatnotOrdersResponse { show: WhatnotShow; orders_scanned: number; breaks: WhatnotBreakOrders[]; giveaways: WhatnotGiveawayOrder[]; unparsed: WhatnotUnparsedOrder[] }
 
-export type ReconciliationStatus = 'running' | 'applied' | 'needs_manual' | 'failed' | 'dry_run'
-export interface ReconciliationToAdd { team: string; username: string; price: number }
-export interface ReconciliationExtraEvent { team: string; customer: string; event_id: number }
-export interface ReconciliationBreakReport {
-    wn_name: string; break_id: number; break_name: string; matched_by: 'name' | 'number' | 'none' | 'manual' | 'skipped'
-    matched: number; to_fix: number; to_fix_price: number
-    to_add?: ReconciliationToAdd[]; extra: ReconciliationExtraEvent[]
-}
-export interface ShowReconciliationReport {
-    show: {id: string; title: string}
-    orders_scanned: number
-    blocking: number
-    breaks: ReconciliationBreakReport[]
-    giveaways: {
-        to_add: number
-        items?: {order_id: string; title: string; username: string; created_at: string; break_id: number; break_name: string; placed_by: 'auto' | 'manual' | 'none'; status: 'matched' | 'missing' | 'unplaced'}[] // absent on older runs
-        unplaced: {order_id: string; title: string; username: string}[]
-        extra: {break_id: number; customer: string; event_id: number}[]
-    }
-    unparsed: {title: string; username: string}[]
-}
-export interface ReconciliationManualMap {
-    breaks?: Record<string, number> // Whatnot break name -> break id, or -1 to skip
-    giveaways?: Record<string, number> // order id -> break id
-}
-export interface ShowReconciliation {
-    id: number; stream_id: number; show_id: string; trigger: string; status: ReconciliationStatus
-    started_at: string; finished_at: string | null; error: string | null
-    orders: WhatnotOrdersResponse | null
-    report: ShowReconciliationReport | null
-    manual_map: ReconciliationManualMap | null
-}
-export interface ShowReconciliationSummary { fixed: number; price_fixed: number; added: number; events_added?: number; blocking: number }
-export interface ShowReconciliationListItem {
-    id: number; trigger: string; status: ReconciliationStatus
-    started_at: string; finished_at: string | null; error: string | null
-    summary: ShowReconciliationSummary
-    manual_map: ReconciliationManualMap | null
-}

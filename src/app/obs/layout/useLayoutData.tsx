@@ -36,7 +36,7 @@ import {
     WNChannel,
     WNStream,
 } from '@/app/entity/entities'
-import {get, getEndpoints, post, seriesPricesEndpoint} from '@/app/lib/backend'
+import {getEndpoints, post} from '@/app/lib/backend'
 import {enqueue} from './requestQueue'
 import type {LayoutConfig} from './schema'
 import {useCueBus} from './cueBus'
@@ -76,7 +76,6 @@ const EVENTS_POLL_MS = 5000
 const BREAK_POLL_MS = 10000
 
 const qPost = (endpoint: string, body: object) => enqueue(() => post(endpoint, body))
-const qGet = (endpoint: string) => enqueue(() => get(endpoint))
 
 // ---- shape derivation from config -----------------------------------------------------------
 
@@ -331,13 +330,14 @@ export function LayoutDataProvider({
     // the current series object; neither needs it fresher than "whenever the break changes").
     useEffect(() => {
         const fetchers = fetchersRef.current
-        if (!needs.needsSeries || !seriesId) {
+        if (!needs.needsSeries || !activeBreakId) {
             setSeries(null)
             return
         }
+        const currentBreakId = activeBreakId
         let cancelled = false
         function fetchSeries() {
-            qPost(getEndpoints().series_get, {id: seriesId}).then((resp: Series) => {
+            qPost(getEndpoints().break_series, {break_id: currentBreakId}).then((resp: Series) => {
                 if (cancelled || !resp || isErrorResponse(resp)) return
                 setSeries(resp)
                 touch('series')
@@ -349,7 +349,7 @@ export function LayoutDataProvider({
             cancelled = true
             delete fetchers['series']
         }
-    }, [needs.needsSeries, seriesId, touch])
+    }, [needs.needsSeries, activeBreakId, seriesId, touch])
 
     // widget_board_price_ranges_list, on break/series change (cobra only)
     useEffect(() => {
@@ -378,17 +378,20 @@ export function LayoutDataProvider({
         // even though the request body doesn't use it, matching obs/prices/[id]/cobra/page.tsx.
     }, [needs.needsCobra, channelIdRef, seriesId, touch])
 
-    // seriesPricesEndpoint(series_id) via get(), 60s (cobra only)
+    // break_team_prices, 60s (cobra only). Keyed by the active break, not its series: the backend
+    // answers from the planned show's scanned cards when the break has any, else from the photos
+    // of the break's series (see series-to-build-plan.md). `seriesId` stays a dep so changing the
+    // series on a break refetches at once.
     useEffect(() => {
         const fetchers = fetchersRef.current
-        if (!needs.needsCobra || !seriesId) {
+        if (!needs.needsCobra || !activeBreakId) {
             setTeamPrices([])
             return
         }
-        const currentSeriesId = seriesId
+        const currentBreakId = activeBreakId
         let cancelled = false
         function fetchPrices() {
-            qGet(seriesPricesEndpoint(currentSeriesId)).then((data: SeriesTeamTotal[]) => {
+            qPost(getEndpoints().break_team_prices, {break_id: currentBreakId}).then((data: SeriesTeamTotal[]) => {
                 if (cancelled || !Array.isArray(data)) return
                 setTeamPrices(data)
                 touch('teamPrices')
@@ -402,18 +405,19 @@ export function LayoutDataProvider({
             clearInterval(id)
             delete fetchers['teamPrices']
         }
-    }, [needs.needsCobra, seriesId, touch])
+    }, [needs.needsCobra, activeBreakId, seriesId, touch])
 
     // series_get_with_count, 5s (count widget)
     useEffect(() => {
         const fetchers = fetchersRef.current
-        if (!needs.needsCount || !seriesId) {
+        if (!needs.needsCount || !activeBreakId) {
             setSeriesCount(null)
             return
         }
+        const currentBreakId = activeBreakId
         let cancelled = false
         function fetchCount() {
-            qPost(getEndpoints().series_get_with_count, {id: seriesId}).then(
+            qPost(getEndpoints().break_series, {break_id: currentBreakId}).then(
                 (resp: SeriesWithCount) => {
                     if (cancelled || !resp || isErrorResponse(resp)) return
                     setSeriesCount(resp)
@@ -429,7 +433,7 @@ export function LayoutDataProvider({
             clearInterval(id)
             delete fetchers['seriesCount']
         }
-    }, [needs.needsCount, seriesId, touch])
+    }, [needs.needsCount, activeBreakId, seriesId, touch])
 
     // widget_pick2_get {channel_id}, 5s
     useEffect(() => {
@@ -488,13 +492,14 @@ export function LayoutDataProvider({
     // widget_boxes_per_break_get {series_id}, 5s
     useEffect(() => {
         const fetchers = fetchersRef.current
-        if (!needs.needsBoxesPerBreak || !seriesId) {
+        if (!needs.needsBoxesPerBreak || !activeBreakId) {
             setBoxesPerBreak(null)
             return
         }
+        const currentBreakId = activeBreakId
         let cancelled = false
         function fetchBoxesPerBreak() {
-            qPost(getEndpoints().widget_boxes_per_break_get, {series_id: seriesId}).then(
+            qPost(getEndpoints().break_boxes_per_break, {break_id: currentBreakId}).then(
                 (resp: CircleWidgetValue) => {
                     if (cancelled || !resp || isErrorResponse(resp)) return
                     setBoxesPerBreak(resp)
@@ -510,7 +515,7 @@ export function LayoutDataProvider({
             clearInterval(id)
             delete fetchers['boxesPerBreak']
         }
-    }, [needs.needsBoxesPerBreak, seriesId, touch])
+    }, [needs.needsBoxesPerBreak, activeBreakId, seriesId, touch])
 
     // widget_channel_count_settings_get {channel_id}, once (count widget)
     useEffect(() => {
@@ -598,13 +603,14 @@ export function LayoutDataProvider({
     // (Array.isArray, not isErrorResponse) since the response is a bare array, not an object.
     useEffect(() => {
         const fetchers = fetchersRef.current
-        if (!needs.needsSeriesPriceRanges || !seriesId) {
+        if (!needs.needsSeriesPriceRanges || !activeBreakId) {
             setSeriesPriceRanges([])
             return
         }
+        const currentBreakId = activeBreakId
         let cancelled = false
         function fetchSeriesPriceRanges() {
-            qPost(getEndpoints().series_price_ranges, {series_id: seriesId}).then(
+            qPost(getEndpoints().break_price_ranges, {break_id: currentBreakId}).then(
                 (resp: SeriesPriceRange[]) => {
                     if (cancelled || !Array.isArray(resp)) return
                     setSeriesPriceRanges(resp)
@@ -620,7 +626,7 @@ export function LayoutDataProvider({
             clearInterval(id)
             delete fetchers['seriesPriceRanges']
         }
-    }, [needs.needsSeriesPriceRanges, seriesId, touch])
+    }, [needs.needsSeriesPriceRanges, activeBreakId, seriesId, touch])
 
     // Cues: `photos-changed` forces an immediate photo_board refetch (otherwise it would lag up
     // to 120s after a controls-panel write); the generic `refetch` cue lets any future cue kind
@@ -630,6 +636,10 @@ export function LayoutDataProvider({
         return cueBus.subscribe((cue) => {
             if (cue.kind === 'photos-changed') {
                 refetch('photos')
+                // A taken card changes its team's price left, which the price boards show.
+                refetch('teamPrices')
+                // ...and the chasers-left count.
+                refetch('seriesCount')
             } else if (cue.kind === 'refetch' && typeof cue.key === 'string') {
                 refetch(cue.key)
             }

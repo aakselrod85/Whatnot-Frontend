@@ -48,8 +48,10 @@ export type ElementKind =
     | 'ticker'
     | 'cameraShelf'
     | 'obsToggle'
+    | 'poolShowHits'
     | 'hitSequence'
     | 'dimmer'
+    | 'teamBreakdown'
 
 // ---- hitSequence (hit-sequence-plan.md §3.1) ---------------------------------------------------
 export type HitStepBase = {
@@ -324,6 +326,9 @@ export type Element = (
           columns?: number
           sort?: ResultsSort
           style?: ResultsStyle
+          /** 'sports' style only: gold nickname + GoldLine for buyers with many slots in the break
+           *  (threshold: sportsStyle.ts SPORTS_BIG_BUYER_MIN). Off when absent. */
+          highlightBigBuyers?: boolean
           placements: Partial<Record<PlacementKey, Box>>
           z?: number
           reactions?: Reactions
@@ -341,6 +346,9 @@ export type Element = (
           columns?: number
           sort?: ResultsSort
           style?: ResultsThinStyle
+          /** 'sports' style only: gold cell + gold nickname for buyers with many slots in the break
+           *  (threshold: results-thin/sportsStyle.ts SPORTS_THIN_BIG_BUYER_MIN). Off when absent. */
+          highlightBigBuyers?: boolean
           placements: Partial<Record<PlacementKey, Box>>
           z?: number
           reactions?: Reactions
@@ -567,6 +575,14 @@ export type Element = (
     // every listed source when a stage containing this element is entered, and disables them all
     // when such a stage is left for one that does not contain it. Not in MIRRORABLE_KINDS — a
     // mirror would just duplicate the same toggle with no visual meaning.
+    // Controls-only block (pool-show-hits-plan.md): chaser-card grid / side-card team buttons on
+    // /obs/controls. Renders nothing on the layout; boxless. Not in MIRRORABLE_KINDS.
+    | {
+          kind: 'poolShowHits'
+          placements: Partial<Record<PlacementKey, Box>>
+          z?: number
+          reactions?: Reactions
+      }
     | {
           kind: 'obsToggle'
           // OBS scene item (source) names this element enables when a stage containing it is
@@ -604,6 +620,17 @@ export type Element = (
     | {
           kind: 'dimmer'
           color?: string
+          placements: Partial<Record<PlacementKey, Box>>
+          z?: number
+          reactions?: Reactions
+      }
+    // Team Breakdown table (elements/team-breakdown/): which other-league teams go with each NFL
+    // slot, read from the element's own teams.json. `columns` = cells per row (absent = 5);
+    // `toppsDynasty` adds each team's soccer club as the last line (absent = true).
+    | {
+          kind: 'teamBreakdown'
+          columns?: number
+          toppsDynasty?: boolean
           placements: Partial<Record<PlacementKey, Box>>
           z?: number
           reactions?: Reactions

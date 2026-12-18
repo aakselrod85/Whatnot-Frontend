@@ -25,6 +25,7 @@ import {ToolsTabComponent} from "@/app/break/[id]/toolsTabComponent";
 import {arrayUnique, sortStringsAlphabetically} from "@/app/common/helpers";
 import {EventPlaceholdersTabsComponent} from "@/app/break/[id]/eventPlaceholdersTabsComponent";
 import {AddNewCardComponent} from "@/app/break/[id]/addNewCardComponent";
+import {mobTrace} from "@/app/common/mobTrace";
 
 interface WNBreakOverview {
     data: {
@@ -36,6 +37,7 @@ interface WNBreakOverview {
             spots: {title: string; buyer: {username: string} | null; price?: number}[]
         }
     }
+    _mob?: {id?: string; seq?: number; ts?: number}
 }
 
 let pendingBreakOverview: WNBreakOverview | null = null
@@ -101,7 +103,13 @@ export const BreakComponent: React.FC<BreakComponentProps> = (params) => {
     }, [events]);
 
     applyOverviewRef.current = (overview: WNBreakOverview) => {
+        const traceId = overview._mob?.id
         const spots = overview.data.getBreak.spots
+        const changed: string[] = []
+        const cleared: string[] = []
+        if (eventsRef.current.length === 0) {
+            mobTrace('F4.match', 'WARN', `page has 0 team cards loaded, snapshot of ${spots.length} spots is lost`, undefined, traceId)
+        }
         for (const event of eventsRef.current) {
             if (event.is_giveaway) continue
             const spot = spots.find(s => s.title === event.team)
@@ -113,14 +121,28 @@ export const BreakComponent: React.FC<BreakComponentProps> = (params) => {
             const overviewPrice = typeof spot?.price === 'number' ? spot.price : 0
             const newPrice = newCustomer === '' ? 0 : (overviewPrice > 0 ? overviewPrice : event.price)
             if (event.customer !== newCustomer || event.price !== newPrice) {
-                updateEvent({...event, customer: newCustomer, price: newPrice})
+                if (newCustomer === '') cleared.push(event.team)
+                else changed.push(`${event.team}: ${event.customer || '-'} -> ${newCustomer}, $${event.price} -> $${newPrice}`)
+                updateEvent({...event, customer: newCustomer, price: newPrice}, traceId)
             }
         }
+        const traded: string[] = []
+        const unmatched: string[] = []
+        const cardTeams = new Set(eventsRef.current.filter(e => !e.is_giveaway).map(e => e.team))
+        for (const s of spots) {
+            if (cardTeams.has(s.title)) continue
+            if (/^#\d+$/.test(s.title)) traded.push(s.title)
+            else unmatched.push(s.title)
+        }
+        mobTrace('F4.match', unmatched.length > 0 ? 'WARN' : 'OK',
+            `${spots.length} spots: ${changed.length} changed, ${cleared.length} cleared, ${traded.length} traded (${traded.join(', ')}), ${unmatched.length} unmatched`,
+            {changed, cleared, traded, unmatched}, traceId)
     }
 
     useEffect(() => {
         if (pendingBreakOverview) {
             currentWNBreakIdRef.current = pendingBreakOverview.data.getBreak.id
+            mobTrace('F3.guard', 'INFO', `applying parked snapshot for WN break ${currentWNBreakIdRef.current} on mount`, undefined, pendingBreakOverview._mob?.id)
             applyOverviewRef.current(pendingBreakOverview)
             pendingBreakOverview = null
         }
@@ -130,8 +152,10 @@ export const BreakComponent: React.FC<BreakComponentProps> = (params) => {
             const incomingId = overview.data.getBreak.id
             if (currentWNBreakIdRef.current === null || currentWNBreakIdRef.current === incomingId) {
                 currentWNBreakIdRef.current = incomingId
+                mobTrace('F3.guard', 'OK', `accepted snapshot for WN break ${incomingId} (${overview.data.getBreak.spots.length} spots)`, undefined, overview._mob?.id)
                 applyOverviewRef.current(overview)
             } else {
+                mobTrace('F3.guard', 'WARN', `snapshot for WN break ${incomingId} parked: page is bound to WN break ${currentWNBreakIdRef.current}`, undefined, overview._mob?.id)
                 pendingBreakOverview = overview
                 params.onPendingChange?.(true)
             }
@@ -203,8 +227,11 @@ export const BreakComponent: React.FC<BreakComponentProps> = (params) => {
         return maxTakenIndex + 1
     }
 
-    function updateEvent(event: Event) {
+    function updateEvent(event: Event, traceId?: string) {
         let oldEvent = events.find(e => e.id == event.id)
+        if (!oldEvent && traceId) {
+            mobTrace('F5.write', 'WARN', `card ${event.team} (id ${event.id}) not in state, not saved`, undefined, traceId)
+        }
         if (!oldEvent || (
             event.customer == oldEvent.customer &&
             event.price == oldEvent.price &&
@@ -218,6 +245,10 @@ export const BreakComponent: React.FC<BreakComponentProps> = (params) => {
         }
         post(getEndpoints().event_update, event)
             .then(response => {
+                if (traceId) {
+                    if (response.success) mobTrace('F5.write', 'OK', `saved ${event.team} = ${event.customer} $${event.price}`, undefined, traceId)
+                    else mobTrace('F5.write', 'ERR', `event_update returned success=false for ${event.team}`, response, traceId)
+                }
                 if (response.success) {
                     let moveBody = {
                         id: event.id,
@@ -241,6 +272,9 @@ export const BreakComponent: React.FC<BreakComponentProps> = (params) => {
                         })
                 }
 
+            })
+            .catch(err => {
+                if (traceId) mobTrace('F5.write', 'ERR', `event_update rejected for ${event.team}: ${err instanceof Error ? err.message : String(err)}`, undefined, traceId)
             })
     }
 

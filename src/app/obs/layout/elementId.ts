@@ -45,10 +45,14 @@ export function registryIdOf(element: Element): RegistryId {
             return 'cameraShelf'
         case 'obsToggle':
             return 'obsToggle'
+        case 'poolShowHits':
+            return 'poolShowHits'
         case 'hitSequence':
             return 'hitSequence'
         case 'dimmer':
             return 'dimmer'
+        case 'teamBreakdown':
+            return 'teamBreakdown'
         default: {
             const _exhaustive: never = element
             throw new Error(`registryIdOf: unhandled element ${JSON.stringify(_exhaustive)}`)

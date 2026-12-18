@@ -35,7 +35,7 @@ type Props = {
     element: Element
     currentPhase: Phase
     channelId: number
-    seriesId?: number | null
+    activeBreak?: import('@/app/entity/entities').WNBreak | null
     onPatchElement: PatchElement
     onEmitCue?: (cue: TransientCue) => void
     onFireCue?: (cue: DurableCue) => void
@@ -59,7 +59,7 @@ function fieldHeightFor(boxW: number, cols: number, slots: number, margin: numbe
     return {rows, height}
 }
 
-export default function SportStyleBoardSettings({elementKey, element, currentPhase, channelId, seriesId, onPatchElement, onEmitCue, onFireCue}: Props) {
+export default function SportStyleBoardSettings({elementKey, element, currentPhase, channelId, activeBreak, onPatchElement, onEmitCue, onFireCue}: Props) {
     const [slots, setSlots] = useState(DEFAULT_SLOTS)
 
     if (element.kind !== 'board') return null
@@ -248,7 +248,7 @@ export default function SportStyleBoardSettings({elementKey, element, currentPha
                 tier thresholds and the same series default price, so the three cards belong here
                 together and there is exactly one implementation of them (the same reasoning that
                 routes `board:cobra_flat` to this panel in ElementSettings.tsx). */}
-            <CobraBoardSettings channelId={channelId} seriesId={seriesId} onFireCue={onFireCue}/>
+            <CobraBoardSettings channelId={channelId} activeBreak={activeBreak} onFireCue={onFireCue}/>
 
             <div className="mb-2 mt-3">
                 <label className="form-label mb-0 small" title="Display-only — not saved. Feeds the height readout below with a slot count, since this panel has no live event data of its own.">

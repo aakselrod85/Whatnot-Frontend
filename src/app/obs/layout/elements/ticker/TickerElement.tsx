@@ -121,7 +121,7 @@ const SERIES_DEPENDENT_WIDGETS: readonly WidgetId[] = ['name', 'boxesPerBreak', 
 export const DEFAULT_SHOW_PCT_MIN = 16
 
 function widgetValue(widget: WidgetId, data: LayoutData, showPctMin: number = DEFAULT_SHOW_PCT_MIN): string | null {
-    if (SERIES_DEPENDENT_WIDGETS.includes(widget) && !data.breakObject?.series_id) {
+    if (SERIES_DEPENDENT_WIDGETS.includes(widget) && !(data.breakObject?.series_id || data.series || data.seriesCount || data.boxesPerBreak)) {
         return null
     }
 

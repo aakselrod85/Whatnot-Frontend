@@ -24,6 +24,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { WNBreak } from '@/app/entity/entities'
 import type { DurableCue, Element, TickerDirection, TickerSlot, WidgetId } from '@/app/obs/layout/schema'
 import { TICKER_BANDS, TICKER_DIRECTIONS, TICKER_FONTS, WIDGET_IDS } from '@/app/obs/layout/schema'
 import type { TickerBand, TickerFont } from '@/app/obs/layout/schema'
@@ -47,7 +48,7 @@ import type { PatchElement } from './ElementBlock'
 
 type Props = {
     channelId: number
-    seriesId?: number | null
+    activeBreak?: WNBreak | null
     elementKey: string
     element: Element
     onPatchElement: PatchElement
@@ -238,7 +239,7 @@ function TickerSlotCard({
 const BAND_LABELS: Record<TickerBand, string> = { stadium: 'Stadium screen', image: 'Classic (image)' }
 const FONT_LABELS: Record<TickerFont, string> = { orbitron: 'Orbitron', handjet: 'Dot matrix' }
 
-export default function TickerSettings({ channelId, seriesId, elementKey, element, onPatchElement, onFireCue }: Props) {
+export default function TickerSettings({ channelId, activeBreak, elementKey, element, onPatchElement, onFireCue }: Props) {
     const tk = element.kind === 'ticker' ? element : null
 
     const band = tk?.band ?? DEFAULT_TICKER_BAND
@@ -404,13 +405,13 @@ export default function TickerSettings({ channelId, seriesId, elementKey, elemen
                     >
                         {id === 'pick2' && <Pick2Settings channelId={channelId} onFireCue={onFireCue} />}
                         {id === 'stashorpass' && <StashOrPassSettings channelId={channelId} onFireCue={onFireCue} />}
-                        {id === 'name' && <NameSettings seriesId={seriesId} onFireCue={onFireCue} />}
-                        {id === 'boxesPerBreak' && <BoxesPerBreakSettings seriesId={seriesId} onFireCue={onFireCue} />}
+                        {id === 'name' && <NameSettings activeBreak={activeBreak} onFireCue={onFireCue} />}
+                        {id === 'boxesPerBreak' && <BoxesPerBreakSettings activeBreak={activeBreak} onFireCue={onFireCue} />}
                         {id === 'boxesLeft' && (
                             <div className="text-secondary small">Counts are edited under Chasers left.</div>
                         )}
                         {id === 'chasersLeft' && (
-                            <CountSettings channelId={channelId} elementKey={elementKey} seriesId={seriesId} onFireCue={onFireCue} />
+                            <CountSettings channelId={channelId} elementKey={elementKey} activeBreak={activeBreak} onFireCue={onFireCue} />
                         )}
                     </TickerSlotCard>
                 ))}

@@ -23,7 +23,7 @@ type Props = {
     element: Element
     currentPhase: Phase
     channelId: number
-    seriesId?: number | null
+    activeBreak?: import('@/app/entity/entities').WNBreak | null
     onPatchElement: PatchElement
     onEmitCue?: (cue: TransientCue) => void
     onFireCue?: (cue: DurableCue) => void
@@ -32,7 +32,7 @@ type Props = {
 // A full NFL break — the priced stream's usual slot count.
 const DEFAULT_SLOTS = 32
 
-export default function SportPricedBoardSettings({elementKey, element, currentPhase, channelId, seriesId, onPatchElement, onEmitCue, onFireCue}: Props) {
+export default function SportPricedBoardSettings({elementKey, element, currentPhase, channelId, activeBreak, onPatchElement, onEmitCue, onFireCue}: Props) {
     const [slots, setSlots] = useState(DEFAULT_SLOTS)
     const [goldSlots, setGoldSlots] = useState(3)
     const [silverSlots, setSilverSlots] = useState(9)
@@ -109,7 +109,7 @@ export default function SportPricedBoardSettings({elementKey, element, currentPh
                 </select>
             </div>
 
-            <CobraBoardSettings channelId={channelId} seriesId={seriesId} onFireCue={onFireCue}/>
+            <CobraBoardSettings channelId={channelId} activeBreak={activeBreak} onFireCue={onFireCue}/>
 
             <div className="mb-2 mt-3">
                 <label className="form-label mb-0 small" title="Display-only — not saved. Feeds the tile-size readout below, since this panel has no live event data.">
