@@ -173,7 +173,7 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
     const rings = useMemo(() => ringGeometry(50 / recipe.artScale), [recipe.artScale])
     const showSnow = recipe.snow && !calm
 
-    // the cupboard picture: pieces loaded once, put together again when rows or width change
+    // the cupboard picture: pieces loaded once, put together again when rows or row height change
     const [cupPic, setCupPic] = useState<CupPicture | null>(null)
     const cupImgs = useRef<Promise<CupImages> | null>(null)
     useEffect(() => {
@@ -189,10 +189,10 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
         cupImgs.current ??= Promise.all([pair(XM_CUP.top), pair(XM_CUP.row), pair(XM_CUP.base), ld(XM_CUP.lights)])
             .then(([top, row, base, lights]) => ({top, row, base, lights}))
         cupImgs.current
-            .then((im) => { if (live) setCupPic(composeCupboard(im, recipe.cupRows, recipe.cupWidth)) })
+            .then((im) => { if (live) setCupPic(composeCupboard(im, recipe.cupRows, recipe.cupRowH)) })
             .catch(() => { cupImgs.current = null }) // try again on the next change
         return () => { live = false }
-    }, [recipe.cupboard, recipe.cupRows, recipe.cupWidth])
+    }, [recipe.cupboard, recipe.cupRows, recipe.cupRowH])
     const showSparks = recipe.sparks && !calm
     const swayBanners = recipe.banners && !calm
 
@@ -612,17 +612,17 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
         </div>
     )
     // The price cupboard: one picture put together from its pieces (cupboard.ts) at the chosen rows
-    // and width, day paint with the night cross-faded over it, then its OWN copies of the plate's light
+    // and row height, drawn at its size, day paint with the night cross-faded over it, then its OWN copies of the plate's light
     // layers masked to it, so it is lit like the art wherever it stands. It comes after the front
     // clouds: it is furniture, and clouds pass behind it. Its elements stay mounted while it is on, so
     // the light loop keeps hold of them while a new picture is being built.
     const ap = (v: number) => cv((v * 100) / XM_ART.w) // art px -> css px
     const cupBox: CSSProperties = cupPic
-        ? {
-            left: ap(XM_CUP.x + XM_CUP.w / 2 - cupPic.w / 2 + recipe.cupX),
-            top: ap(XM_CUP.bottom - cupPic.h + recipe.cupY),
-            width: ap(cupPic.w),
-            height: ap(cupPic.h),
+        ? { // placed by the centre of its bottom edge, so it grows upward and size keeps its feet put
+            left: ap(XM_CUP.x + XM_CUP.w / 2 - (cupPic.w * recipe.cupScale) / 2 + recipe.cupX),
+            top: ap(XM_CUP.bottom - cupPic.h * recipe.cupScale + recipe.cupY),
+            width: ap(cupPic.w * recipe.cupScale),
+            height: ap(cupPic.h * recipe.cupScale),
         }
         : {display: 'none'}
     const cupMaskLayer = cupPic ? `url(${cupPic.day}) ${cupBox.left} ${cupBox.top}/${cupBox.width} ${cupBox.height} no-repeat` : ''

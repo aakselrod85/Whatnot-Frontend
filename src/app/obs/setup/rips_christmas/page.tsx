@@ -16,7 +16,7 @@
 //   ?weather=snow  auto | clear | cloudy | snow        ?calm=1   calm mode
 //   ?sold=12       cells already sold on the board under the scene (Christmas tiers + fresco back)
 //   ?board=0       hide the board (with ?bare=1 the board is shown only if ?board=1)
-//   ?rows=4        price cupboard rows (1..4, 0 = no cupboard)   ?cw=1.3 cupboard width   ?cx=20&cy=-10 nudge (scenery px)
+//   ?rows=4        price cupboard rows (1..4, 0 = no cupboard)   ?rh=1.4 row height   ?cs=1.1 cupboard size   ?cx=20&cy=-10 nudge (scenery px)
 //   ?phone=1       phone view: the whole 1080x1920 stream canvas on an iPhone-size screen, filled the way
 //                  the app fills it (by height, sides cropped)
 // No auth/login handling here on purpose — this page never calls the backend.
@@ -24,7 +24,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ChristmasScene, type ChristmasDebug} from '@/app/obs/rips_scene/christmas/ChristmasScene'
 import {DEFAULT_CHRISTMAS, XM_WEATHERS, type ChristmasRecipe} from '@/app/obs/rips_scene/christmas/recipe'
-import {CUP_WIDTH_MAX, CUP_WIDTH_MIN} from '@/app/obs/rips_scene/christmas/cupboard'
+import {CUP_ROWH_MAX, CUP_ROWH_MIN} from '@/app/obs/rips_scene/christmas/cupboard'
 import {BOARD_H, useChristmasBoardPreview} from './ChristmasBoardPreview'
 
 type Readout = {d: number; cover: number; n: number; fire: boolean; flakes: number}
@@ -79,12 +79,13 @@ export default function RipsChristmasSetupPage() {
             weather: (XM_WEATHERS as readonly string[]).includes(wz ?? '') ? (wz as ChristmasRecipe['weather']) : r.weather,
             calm: p.get('calm') === '1',
         }))
-        const rows = num('rows'), cw = num('cw'), cx = num('cx'), cy = num('cy')
+        const rows = num('rows'), rh = num('rh'), cs = num('cs'), cx = num('cx'), cy = num('cy')
         setRecipe((r) => ({
             ...r,
             cupboard: rows === null ? r.cupboard : rows > 0,
             cupRows: rows ? Math.max(1, Math.min(4, Math.round(rows))) : r.cupRows,
-            cupWidth: cw === null ? r.cupWidth : Math.max(CUP_WIDTH_MIN, Math.min(CUP_WIDTH_MAX, cw)),
+            cupRowH: rh === null ? r.cupRowH : Math.max(CUP_ROWH_MIN, Math.min(CUP_ROWH_MAX, rh)),
+            cupScale: cs === null ? r.cupScale : Math.max(0.5, Math.min(1.5, cs)),
             cupX: cx === null ? r.cupX : Math.max(-400, Math.min(400, cx)),
             cupY: cy === null ? r.cupY : Math.max(-250, Math.min(100, cy)),
         }))
@@ -193,8 +194,10 @@ function Preview({phone, setPhone, exact, setExact, bare, boardOn, initialSold, 
                         <option value={0}>off</option>
                         {[1, 2, 3, 4].map((v) => <option key={v} value={v}>{v} row{v > 1 ? 's' : ''}</option>)}
                     </select>{' '}
-                    width {Math.round(recipe.cupWidth * 100)}%{' '}
-                    <input type="range" min={CUP_WIDTH_MIN} max={CUP_WIDTH_MAX} step={0.01} value={recipe.cupWidth} style={{width: 100, verticalAlign: 'middle'}} onChange={(e) => set({cupWidth: Number(e.target.value)})}/>
+                    row height {Math.round(recipe.cupRowH * 100)}%{' '}
+                    <input type="range" min={CUP_ROWH_MIN} max={CUP_ROWH_MAX} step={0.01} value={recipe.cupRowH} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupRowH: Number(e.target.value)})}/>
+                    {' '}size {Math.round(recipe.cupScale * 100)}%{' '}
+                    <input type="range" min={0.5} max={1.5} step={0.01} value={recipe.cupScale} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupScale: Number(e.target.value)})}/>
                     {' '}x <input type="range" min={-400} max={400} value={recipe.cupX} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupX: Number(e.target.value)})}/>
                     {' '}y <input type="range" min={-250} max={100} value={recipe.cupY} style={{width: 70, verticalAlign: 'middle'}} onChange={(e) => set({cupY: Number(e.target.value)})}/>
                 </label>

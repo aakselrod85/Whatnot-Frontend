@@ -20,7 +20,7 @@ import {
     XM_WEATHERS,
     type ChristmasRecipe,
 } from '@/app/obs/rips_scene/christmas/recipe'
-import {CUP_WIDTH_MAX, CUP_WIDTH_MIN} from '@/app/obs/rips_scene/christmas/cupboard'
+import {CUP_ROWH_MAX, CUP_ROWH_MIN} from '@/app/obs/rips_scene/christmas/cupboard'
 import type {PatchElement} from './ElementBlock'
 import {JsonField, isCustomBlob} from './JsonField'
 
@@ -119,12 +119,13 @@ export default function RipsSceneSettings({elementKey, element, onPatchElement}:
                                 {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
                             </select>
                             <button type="button" className="btn btn-sm btn-outline-secondary ms-auto" disabled={!xm.cupboard}
-                                onClick={() => setXm({cupWidth: DEFAULT_CHRISTMAS.cupWidth, cupX: DEFAULT_CHRISTMAS.cupX, cupY: DEFAULT_CHRISTMAS.cupY})}>
+                                onClick={() => setXm({cupRowH: DEFAULT_CHRISTMAS.cupRowH, cupScale: DEFAULT_CHRISTMAS.cupScale, cupX: DEFAULT_CHRISTMAS.cupX, cupY: DEFAULT_CHRISTMAS.cupY})}>
                                 Back to its spot
                             </button>
                         </div>
                         {([
-                            ['cupWidth', 'Width', CUP_WIDTH_MIN, CUP_WIDTH_MAX, 0.01, (v: number) => `${Math.round(v * 100)}%`],
+                            ['cupRowH', 'Row height', CUP_ROWH_MIN, CUP_ROWH_MAX, 0.01, (v: number) => `${Math.round(v * 100)}%`],
+                            ['cupScale', 'Size', 0.5, 1.5, 0.01, (v: number) => `${Math.round(v * 100)}%`],
                             ['cupX', 'Left / right', -400, 400, 1, (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} px`],
                             ['cupY', 'Up / down', -250, 100, 1, (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} px`],
                         ] as const).map(([key, label, min, max, step, fmt]) => (
@@ -136,9 +137,9 @@ export default function RipsSceneSettings({elementKey, element, onPatchElement}:
                             </div>
                         ))}
                         <div className="small text-muted">
-                            Stands where it was painted; more rows grow it upward. Width only widens it (longer plaques,
-                            more garland, extra planks) and keeps it centred. Px are scenery px (1080 = full scenery width).
-                            Re-align anything laid over the plaques after a change.
+                            Stands where it was painted. More or taller rows grow it upward (only the plaques&apos; plain
+                            middle stretches); size scales the whole cupboard and keeps its feet in place. Px are scenery px
+                            (1080 = full scenery width). Re-align anything laid over the plaques after a change.
                         </div>
                     </div>
                     <div className="form-check mb-1">
