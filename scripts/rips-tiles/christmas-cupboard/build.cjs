@@ -51,8 +51,59 @@ const save = (buf, w, h, name) =>
         }
         return g
     }
-    const cut = grow(2, 3) // for the pieces: tight, so no day-paint fringe shows at night
     const hole = grow(6, 8) // for erasing: a little wider, so no outline is left behind
+    // The old mask is a loose box: lake, mountain and snow show round the cupboard inside it. Key them
+    // out of the pieces: flood in from outside the mask through BACKGROUND-coloured pixels (bluish, or
+    // the blue-white snow); wood, gold, plaques, garland and bow are not blue, so the fill stops at the
+    // cupboard's real edge. From the day paint (the night paint is the same pixels, re-coloured).
+    const day0 = await raw('plate-day.webp')
+    const isBg = (i) => {
+        const r = day0[i * 4], g = day0[i * 4 + 1], b = day0[i * 4 + 2]
+        return b - r > 14 || (b >= r && b >= g - 4 && r > 175) // blue sky/lake/mountain, or blue-white snow
+    }
+    const bg = new Uint8Array(W * H), stack = []
+    const grown = grow(3, 4.5)
+    for (let i = 0; i < W * H; i++) if (grown[i] <= 0) { bg[i] = 1; stack.push(i) }
+    while (stack.length) {
+        const i = stack.pop(), x = i % W
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+            if (j < 0 || j >= W * H || bg[j] || !isBg(j)) continue
+            bg[j] = 1; stack.push(j)
+        }
+    }
+    // matte = inside the grown mask and not background, without stray specks of snow or stone (pieces
+    // under 60 px), softened by one px
+    const hard = new Float32Array(W * H), seen = new Uint8Array(W * H)
+    const keep = []
+    for (let s0 = 0; s0 < W * H; s0++) {
+        if (bg[s0] || seen[s0]) continue
+        const comp = [s0]; seen[s0] = 1
+        for (let k = 0; k < comp.length; k++) {
+            const i = comp[k], x = i % W
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                const xx = x + dx, j = i + dy * W + dx
+                if ((!dx && !dy) || xx < 0 || xx >= W || j < 0 || j >= W * H || bg[j] || seen[j]) continue
+                seen[j] = 1; comp.push(j)
+            }
+        }
+        if (comp.length >= 60) keep.push(comp) // the body, and the finials that the garland cuts off it
+    }
+    for (const comp of keep) for (const i of comp) {
+        const x = i % W, y = (i - x) / W
+        // a lump of trampled snow against the left foot: grey/white there is snow, not wood
+        if (y >= 440 && (x < 410 || x > 676 || (x < 426 && day0[i * 4] - day0[i * 4 + 2] < 18))) continue
+        hard[i] = 1
+    }
+    const cut = new Float32Array(W * H)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let v = 0, n = 0
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const yy = y + dy, xx = x + dx
+            if (yy < 0 || yy >= H || xx < 0 || xx >= W) continue
+            v += hard[yy * W + xx] * (dx || dy ? 1 : 2); n += dx || dy ? 1 : 2
+        }
+        cut[y * W + x] = hard[y * W + x] ? Math.min(1, (v / n) * 1.3) : (v / n) * 0.6
+    }
 
     // ---- erase the cupboard from an RGBA image (plates, masks). The background behind it is horizontal
     // bands (mountain, forest, shore, lake, snow), so the hole is quilted from random blocks taken from
