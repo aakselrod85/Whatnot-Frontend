@@ -31,6 +31,7 @@ import {
     DEFAULT_RIPS_CELL_ORDER,
     DEFAULT_RIPS_SOLD_PLACEMENT,
     placeRipsCells,
+    ripsTierOf,
     RIPS_CELL_ORDERS,
     RIPS_SOLD_PLACEMENTS,
     type RipsCell,
@@ -45,6 +46,7 @@ import {
     flipArtCover,
     RIPS_BACK_STYLES,
     RIPS_TILE_SETS,
+    isDoricTileSet,
     RipsFlatCell,
     type RipsBackStyle,
     type RipsTileSet,
@@ -152,7 +154,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
     const backStyle = backStyleOf(element)
     const cellOrder = cellOrderOf(element)
     const soldPlacement = soldPlacementOf(element)
-    const art = useFlipArt(backStyle === 'flip_art')
+    const art = useFlipArt(backStyle === 'flip_art', tileSet === 'christmas_auto' ? 'christmas' : 'olympus')
 
     // Cells whose sale effect (flip + press burst) has finished — only these join the shared
     // grouping, and the grid is not re-dealt while any sold cell is still outside this set.
@@ -295,7 +297,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
     const artVars = (flipArt && metrics ? {'--art-frame-px': `${artFramePx}px`} : {}) as React.CSSProperties
 
     return (
-        <div className="rfb-root" ref={wrapRef} style={{...(layoutVars ?? {}), ...artVars, '--cols': MAX_COLS, '--rows': rowCount} as React.CSSProperties}>
+        <div className={`rfb-root${tileSet === 'christmas_auto' ? ' rfb-root-ice' : ''}`} ref={wrapRef} style={{...(layoutVars ?? {}), ...artVars, '--cols': MAX_COLS, '--rows': rowCount} as React.CSSProperties}>
             {layoutVars && metrics && (
                 <>
                     <div className="rfb-grid">
@@ -311,7 +313,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
                             // box plus the grid padding plus whole cells (inside the element 1 CSS px
                             // is 1 canvas px — Stage.tsx scales the canvas as a whole). Only the
                             // 'marble_auto' set reads it.
-                            const marbleOrigin = tileSet === 'marble_auto'
+                            const marbleOrigin = isDoricTileSet(tileSet)
                                 ? {x: box.x + metrics.padLeft + it.col * metrics.cellPx, y: box.y + metrics.padTop + it.row * metrics.cellPx}
                                 : undefined
                             return (
@@ -327,6 +329,7 @@ export function RipsFlatBoard({box, element}: ElementProps) {
                                     style={{gridRow: it.row + 1, gridColumn: it.col + 1}}
                                     tileSet={tileSet}
                                     marbleOrigin={marbleOrigin}
+                                    cellPx={metrics.cellPx}
                                     backStyle={backStyle}
                                     // The sheet's top-left relative to THIS cell: the cover offset
                                     // minus whole cells.

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<!--
+  Christmas tier frames for board:rips_flat 'christmas_auto' (README "Rips board marble tiles").
+  Composites festive trim onto the approved Doric frames, same 1254 px canvas and the same transparent
+  padding, so render.sh can bake it onto the board's shared box like the Olympus frames.
+    ?tier=1  gold   + snow cap + gold bow + holly   (the bow is gold so the GPU gleam runs over it)
+    ?tier=2  silver + snow cap + holly
+    ?tier=3  bronze + light snow dusting
+  Render: scripts/rips-tiles/christmas-frames/render.sh
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #stage { position: relative; width: 1254px; height: 1254px; }
+  #stage img, #stage svg { position: absolute; inset: 0; width: 1254px; height: 1254px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="frame" alt="">
+  <svg id="trim" viewBox="0 0 1254 1254" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<script>
+const tier = Number(new URLSearchParams(location.search).get('tier') || 1)
+const src = {1: 'gold-frame.png', 2: 'silver-frame.png', 3: 'bronze-frame.png'}[tier]
+document.getElementById('frame').src = `../../../public/images/rips_tiles/doric/${src}`
+const svg = document.getElementById('trim')
+
+// Deterministic noise so every render is identical.
+let seed = 7 + tier * 31
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+
+const defs = `
+<defs>
+  <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset=".55" stop-color="#f4f8ff"/>
+    <stop offset="1" stop-color="#c9d8ee"/>
+  </linearGradient>
+  <linearGradient id="snowShade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#9fb6d8" stop-opacity="0"/>
+    <stop offset="1" stop-color="#7f98c0" stop-opacity=".55"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff0a8"/>
+    <stop offset=".35" stop-color="#f2c24e"/>
+    <stop offset=".7" stop-color="#c98a1f"/>
+    <stop offset="1" stop-color="#8c5a10"/>
+  </linearGradient>
+  <linearGradient id="goldDark" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#e0a93a"/>
+    <stop offset="1" stop-color="#7a4c0c"/>
+  </linearGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#3f9a55"/>
+    <stop offset="1" stop-color="#0f4a24"/>
+  </linearGradient>
+  <radialGradient id="berry" cx=".35" cy=".3" r=".75">
+    <stop offset="0" stop-color="#ff8a80"/>
+    <stop offset=".35" stop-color="#e01b24"/>
+    <stop offset="1" stop-color="#7a0610"/>
+  </radialGradient>
+  <filter id="soft" x="-10%" y="-10%" width="120%" height="140%">
+    <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#1b2433" flood-opacity=".45"/>
+  </filter>
+  <filter id="softSmall" x="-20%" y="-20%" width="140%" height="160%">
+    <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#10141c" flood-opacity=".5"/>
+  </filter>
+</defs>`
+
+// A snow cap lying along the top band. Top edge hugs the frame's top (y≈14-24), the underside
+// rolls in soft lobes and a few drips that hang over the inner edge of the band.
+function snowCap(x0, x1, depth, drips) {
+  const top = []
+  const steps = 18
+  for (let i = 0; i <= steps; i++) {
+    const x = x0 + (x1 - x0) * i / steps
+    const edge = i === 0 || i === steps
+    top.push([x, edge ? 40 : 18 + rnd() * 9])
+  }
+  const bottom = []
+  const lobes = 9
+  for (let i = lobes; i >= 0; i--) {
+    const x = x0 + (x1 - x0) * i / lobes
+    const end = i === 0 || i === lobes
+    let y = end ? 52 : depth * (0.78 + rnd() * 0.32)
+    if (!end && drips.includes(i)) y = depth * (1.35 + rnd() * 0.35)
+    bottom.push([x, y])
+  }
+  let d = `M ${top[0][0]} ${top[0][1]}`
+  for (let i = 1; i < top.length; i++) {
+    const [px, py] = top[i - 1], [x, y] = top[i]
+    d += ` Q ${px + (x - px) / 2} ${Math.min(py, y) - 6} ${x} ${y}`
+  }
+  // right shoulder rolls down the corner
+  d += ` Q ${x1 + 22} ${46} ${bottom[0][0]} ${bottom[0][1]}`
+  for (let i = 1; i < bottom.length; i++) {
+    const [px, py] = bottom[i - 1], [x, y] = bottom[i]
+    const mid = (px + x) / 2
+    d += ` C ${px} ${py + 26}, ${mid} ${Math.max(py, y) + 34}, ${mid} ${Math.max(py, y) + 8}`
+    d += ` S ${x} ${y + 22}, ${x} ${y}`
+  }
+  d += ` Q ${x0 - 22} 46 ${top[0][0]} ${top[0][1]} Z`
+  return d
+}
+
+function sparkles(x0, x1, y0, y1, n, r) {
+  let s = ''
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), k = r * (0.6 + rnd() * 0.7)
+    s += `<path d="M ${x} ${y - k} L ${x + k * .22} ${y - k * .22} L ${x + k} ${y} L ${x + k * .22} ${y + k * .22} L ${x} ${y + k} L ${x - k * .22} ${y + k * .22} L ${x - k} ${y} L ${x - k * .22} ${y - k * .22} Z" fill="#ffffff" opacity=".95"/>`
+  }
+  return s
+}
+
+// A spiky holly leaf along +x, length L, half-width W, centred on the origin's left end.
+function hollyLeaf(L, W) {
+  const spikes = 4
+  let up = '', down = ''
+  for (let i = 1; i <= spikes; i++) {
+    const t0 = (i - 0.5) / (spikes + 0.4), t1 = i / (spikes + 0.4)
+    const w = W * Math.sin(Math.PI * Math.min(.96, t1)) + 4
+    up += ` Q ${L * t0} ${-W * Math.sin(Math.PI * t0) * .62} ${L * t1} ${-w}`
+  }
+  for (let i = spikes; i >= 1; i--) {
+    const t0 = (i - 0.5) / (spikes + 0.4), t1 = (i - 1) / (spikes + 0.4)
+    const w = i === 1 ? 0 : W * Math.sin(Math.PI * t1) + 4
+    down += ` Q ${L * t0} ${W * Math.sin(Math.PI * t0) * .62} ${L * t1} ${i === 1 ? 0 : w}`
+  }
+  return `M 0 0${up} L ${L} 0 L ${L * spikes / (spikes + 0.4)} ${W * .4}${down} Z`
+}
+
+function holly(cx, cy, scale, rot) {
+  const leaf = hollyLeaf(150, 46)
+  const vein = `M 8 0 L 140 0`
+  const one = (a) => `<g transform="rotate(${a})"><path d="${leaf}" fill="url(#leaf)" stroke="#0a3018" stroke-width="5" stroke-linejoin="round"/><path d="${vein}" stroke="#8fd19c" stroke-width="5" stroke-linecap="round" opacity=".7"/></g>`
+  const berry = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#berry)" stroke="#5a040c" stroke-width="3"/><circle cx="${x - r * .35}" cy="${y - r * .38}" r="${r * .22}" fill="#fff" opacity=".85"/>`
+  return `<g filter="url(#softSmall)" transform="translate(${cx} ${cy}) rotate(${rot}) scale(${scale})">
+    ${one(-150)}${one(-40)}${one(-95)}
+    ${berry(-14, 8, 30)}${berry(26, 14, 28)}${berry(6, -24, 27)}
+  </g>`
+}
+
+// Gold bow sitting on the top band's centre, over the triglyph grooves, tails hanging inward.
+function bow(cx, cy, s) {
+  const loopL = `M 0 0 C -60 -95, -215 -120, -232 -30 C -246 40, -120 70, 0 0 Z`
+  const loopR = `M 0 0 C 60 -95, 215 -120, 232 -30 C 246 40, 120 70, 0 0 Z`
+  const innerL = `M -18 -6 C -70 -62, -170 -78, -188 -30 C -196 10, -110 26, -18 -6 Z`
+  const innerR = `M 18 -6 C 70 -62, 170 -78, 188 -30 C 196 10, 110 26, 18 -6 Z`
+  const tailL = `M -14 14 C -40 70, -82 130, -120 205 L -70 190 L -52 238 C -18 160, 6 90, 14 20 Z`
+  const tailR = `M 14 14 C 40 70, 82 130, 120 205 L 70 190 L 52 238 C 18 160, -6 90, -14 20 Z`
+  return `<g filter="url(#soft)" transform="translate(${cx} ${cy}) scale(${s})">
+    <path d="${tailL}" fill="url(#goldDark)" stroke="#5e3a07" stroke-width="6" stroke-linejoin="round"/>
+    <path d="${tailR}" fill="url(#goldDark)" stroke="#5e3a07" stroke-width="6" stroke-linejoin="round"/>
+    <path d="${loopL}" fill="url(#gold)" stroke="#5e3a07" stroke-width="7" stroke-linejoin="round"/>
+    <path d="${loopR}" fill="url(#gold)" stroke="#5e3a07" stroke-width="7" stroke-linejoin="round"/>
+    <path d="${innerL}" fill="#9a6414" opacity=".55"/>
+    <path d="${innerR}" fill="#9a6414" opacity=".55"/>
+    <path d="M -150 -62 C -110 -82, -60 -70, -30 -40" fill="none" stroke="#fff6cf" stroke-width="10" stroke-linecap="round" opacity=".8"/>
+    <path d="M 150 -62 C 110 -82, 60 -70, 30 -40" fill="none" stroke="#fff6cf" stroke-width="10" stroke-linecap="round" opacity=".8"/>
+    <rect x="-44" y="-44" width="88" height="80" rx="24" fill="url(#gold)" stroke="#5e3a07" stroke-width="7"/>
+    <path d="M -26 -26 Q 0 -36 26 -26" fill="none" stroke="#fff6cf" stroke-width="8" stroke-linecap="round" opacity=".85"/>
+  </g>`
+}
+
+let body = defs
+if (tier === 1) {
+  body += `<g filter="url(#soft)"><path d="${snowCap(262, 545, 120, [2])}" fill="url(#snow)"/><path d="${snowCap(262, 545, 120, [])}" fill="url(#snowShade)" opacity=".35"/></g>`
+  seed = 99
+  body += `<g filter="url(#soft)"><path d="${snowCap(709, 992, 120, [6])}" fill="url(#snow)"/></g>`
+  body += sparkles(290, 960, 34, 90, 9, 13)
+  body += bow(627, 118, 1.02)
+  body += holly(196, 1052, .72, 45)
+} else if (tier === 2) {
+  body += `<g filter="url(#soft)"><path d="${snowCap(262, 992, 116, [3, 7])}" fill="url(#snow)"/></g>`
+  body += sparkles(300, 950, 34, 92, 8, 12)
+  body += holly(196, 1052, .68, 45)
+} else {
+  body += `<g filter="url(#soft)"><path d="${snowCap(290, 964, 74, [5])}" fill="url(#snow)" opacity=".96"/></g>`
+  body += sparkles(330, 920, 30, 62, 4, 9)
+}
+svg.innerHTML = body
+</script>
+</body>
+</html>

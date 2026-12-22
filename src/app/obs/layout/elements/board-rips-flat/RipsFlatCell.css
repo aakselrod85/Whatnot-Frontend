@@ -101,46 +101,6 @@
     display: block;
 }
 
-/* 'marble_auto' (RipsFlatCell.tsx): marble sheet, logo, gold frame — three full-cell layers.
-
-   The marble is clipped to an octagon that sits just UNDER the gold band of CellFrame.png, so no
-   marble shows outside the gold and the cut corners stay transparent (the board shows through,
-   as with the stones). Measured on the 124x124 art (alpha > 50%, 2026-10-22): the band's inner
-   edge is at 12 px on the straight sides and the corner cuts run along x + y = 42 (so they meet
-   the sides at 30 px); the gold itself spans 1..11 px on the sides and 13..21 px on the diagonal.
-   The polygon below is that inner octagon pushed 2 px outward (sides at 10 / 114, cuts meeting
-   them at 29 / 95), i.e. 2 px of marble tucked under the gold on every edge and still ~7 px
-   short of its outer edge on the diagonal. In fractions of the cell: 10/124 = 8.06%,
-   29/124 = 23.4%, 95/124 = 76.6%, 114/124 = 91.9%. Re-measure if the frame art is replaced.
-
-   The sheet itself (background-image / -size / -position) is set inline per cell, since the
-   position depends on where the cell is on the canvas. `background-attachment: fixed` would do
-   the same with no per-cell maths, but the flip's 3D transforms break it. */
-.rfb-marble {
-    position: absolute;
-    inset: 0;
-    background-repeat: no-repeat;
-    clip-path: polygon(
-        23.4% 8.06%,
-        76.6% 8.06%,
-        91.9% 23.4%,
-        91.9% 76.6%,
-        76.6% 91.9%,
-        23.4% 91.9%,
-        8.06% 76.6%,
-        8.06% 23.4%
-    );
-}
-
-.rfb-marble-frame {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: fill;
-}
-
 /* 'flip_art' back (RipsFlatCell.tsx): the painting alone, cut to an octagon a little inside the cell
    edge — the cell's own SOLO back (what flips and bursts). Settled cells are drawn again on top as
    shapes by FlipArtOverlay.tsx, which uses the same cut (flipArtShapes.ts). No frame.
@@ -180,13 +140,155 @@
     filter: grayscale(1);
 }
 
-/* Logo box inset 11% per side: the gold's inner edge is at 9.7% (12/124, see above) and the logo
-   art keeps a few % of its own transparent padding, so on a ~66 px cell roughly 3 px of marble
-   show between the logo and the gold. Tune the inset if that gap looks wrong. */
-.rfb-marble-logo {
-    top: 11%;
-    left: 11%;
-    width: 78%;
-    height: 78%;
-    object-fit: contain;
+/* 'marble_auto' (RipsFlatCell.tsx, MarbleAutoFront): stone, logo, tier frame, tier-1 gleam. */
+.rfb-doric { isolation: isolate; pointer-events: none; }
+.rfb-doric-stone {
+    position: absolute;
+    inset: 3%;
+    overflow: hidden;
+    clip-path: polygon(19% 0,81% 0,100% 19%,100% 81%,81% 100%,19% 100%,0 81%,0 19%);
+    background-color: #e9e2d5;
+    background-image: url('/images/rips_tiles/doric/marble.png');
+}
+.rfb-doric-1 .rfb-doric-stone { filter: brightness(1.065) saturate(.9); box-shadow: inset 0 0 7px #9e7c43; }
+.rfb-doric-2 .rfb-doric-stone { filter: saturate(.55) brightness(.97); box-shadow: inset 0 0 5px #7f8187; }
+.rfb-doric-3 .rfb-doric-stone {
+    background-image: url('/images/rips_tiles/doric/limestone.png');
+    filter: brightness(.81) saturate(.6);
+    box-shadow: inset 0 0 6px #706350;
+}
+.rfb-doric-1 .rfb-doric-stone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 23% 14%,#fff3bd70 0%,#f5c85c29 36%,transparent 66%),linear-gradient(135deg,#ffd77815,transparent 58%,#e4ac3829);
+    mix-blend-mode: soft-light;
+}
+.rfb-doric-gloss {
+    position: absolute;
+    inset: -60%;
+    background: linear-gradient(115deg,transparent 30%,#fff7e5b3 45%,#fffffff5 50%,#fff9ec80 55%,transparent 69%);
+    mix-blend-mode: soft-light;
+    transform: translate3d(-12%,0,0);
+    opacity: .13;
+}
+.rfb-doric-1 .rfb-doric-gloss { animation: rfb-doric-polish 5s linear infinite; opacity: .85; }
+.rfb-doric-3 .rfb-doric-gloss { display: none; }
+@keyframes rfb-doric-polish {
+    from { transform: translate3d(-48%,0,0); }
+    to { transform: translate3d(48%,0,0); }
+}
+.rfb-doric-logo,.rfb-doric-label { position: absolute; inset: 16%; width: 68%; height: 68%; object-fit: contain; z-index: 2; }
+.rfb-doric-label { display: flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; font-weight: 800; color: #25221f; }
+.rfb-doric-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    z-index: 3;
+    clip-path: polygon(21.8% 1.5%,78.2% 1.5%,98.5% 21.8%,98.5% 78.2%,78.2% 98.5%,21.8% 98.5%,1.5% 78.2%,1.5% 21.8%);
+}
+.rfb-doric-3 .rfb-doric-frame { filter: brightness(.86) saturate(.88); }
+
+/* Tier-1 gold gleam: champagne light running across the frame's gold, masked to the gold by
+   gold-gleam-mask.png (bake-frames.cjs). Two bands, as the earlier WebGL pass drew them: the main one
+   (with the gold brightening ahead of it and dimming behind) moves up-right, a fainter one up-left.
+   Each is a striped sheet slid by exactly one stripe per loop, so the loop has no seam. Transform-only
+   animations on a fixed clock: every gold tile gleams in step. */
+.rfb-doric-gleam {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask: url('/images/rips_tiles/doric/gold-gleam-mask.png') 0 0 / 100% 100% no-repeat;
+    mask: url('/images/rips_tiles/doric/gold-gleam-mask.png') 0 0 / 100% 100% no-repeat;
+}
+.rfb-doric-gleam > i, .rfb-doric-gleam::before {
+    content: '';
+    position: absolute;
+    left: -100%;
+    top: -100%;
+    width: 300%;
+    height: 300%;
+    background-repeat: repeat;
+}
+/* Main band: one stripe = 0.955 cell = 31.8% of the 300% sheet, 4.65 s per stripe. */
+.rfb-doric-gleam > i {
+    background-image: linear-gradient(90deg,
+        rgba(255,240,155,.97) 0%, rgba(255,238,150,.9) 5%, rgba(255,234,145,.6) 10%, rgba(255,230,140,.26) 16%,
+        rgba(255,228,140,.24) 25%, rgba(255,228,140,.06) 50%, rgba(60,30,0,.07) 74%,
+        rgba(255,230,140,.26) 84%, rgba(255,234,145,.6) 90%, rgba(255,238,150,.9) 95%, rgba(255,240,155,.97) 100%);
+    background-size: 31.83% 100%;
+    animation: rfb-doric-gleam-a 4.65s linear infinite;
+}
+/* Second band: sharper and fainter, 1.11 cell = 37% of the sheet, 7 s per stripe, the other way. */
+.rfb-doric-gleam::before {
+    background-image: linear-gradient(90deg,
+        rgba(255,240,155,.85) 0%, rgba(255,236,148,.45) 5%, transparent 12%, transparent 88%, rgba(255,236,148,.45) 95%, rgba(255,240,155,.85) 100%);
+    background-size: 37% 100%;
+    animation: rfb-doric-gleam-b 7s linear infinite;
+}
+@keyframes rfb-doric-gleam-a {
+    from { transform: rotate(-28deg) translateX(0); }
+    to { transform: rotate(-28deg) translateX(31.83%); }
+}
+@keyframes rfb-doric-gleam-b {
+    from { transform: rotate(48deg) translateX(0); }
+    to { transform: rotate(48deg) translateX(-37%); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .rfb-doric-1 .rfb-doric-gloss { animation: none; transform: translate3d(-12%,0,0); }
+    .rfb-doric-gleam { display: none; }
+}
+
+/* ---- christmas_auto (MarbleAutoFront christmas): same tiers and gleam, festive frames and stones ----
+   Built for a phone: a cell is ~43 pt on Whatnot, so motifs are big, soft and few (2 per tile, low
+   contrast — fine high-contrast texture turns to encoder mush), nothing extra moves, and every stone
+   has a light spot behind the logo so red logos read on the wrap and dark logos on the pine.
+   Patterns are inline SVG tiles sized per cell by the component's inline background-size and
+   anchored to canvas coordinates like the marble, so they run on across neighbouring cells. */
+.rfb-xmas .rfb-doric-stone { filter: none; }
+.rfb-xmas .rfb-doric-stone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 52%, var(--xm-spot) 0, var(--xm-spot) 22%, transparent 56%);
+}
+.rfb-xmas-1 .rfb-doric-stone {
+    --xm-spot: #ffe7c2c8;
+    background-color: #b0182a;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M75 75L75 35M75 53L66 44M75 53L84 44M75 75L110 55M94 64L97 52M94 64L106 67M75 75L110 95M94 86L106 83M94 86L97 98M75 75L75 115M75 97L84 106M75 97L66 106M75 75L40 95M56 86L53 98M56 86L44 83M75 75L40 55M56 64L44 67M56 64L53 52' stroke='%23f3c766' stroke-width='7' stroke-linecap='round' fill='none' opacity='0.32'/%3E%3Cpath d='M225 225L225 185M225 203L216 194M225 203L234 194M225 225L260 205M244 214L247 202M244 214L256 217M225 225L260 245M244 236L256 233M244 236L247 248M225 225L225 265M225 247L234 256M225 247L216 256M225 225L190 245M206 236L203 248M206 236L194 233M225 225L190 205M206 214L194 217M206 214L203 202' stroke='%23f3c766' stroke-width='7' stroke-linecap='round' fill='none' opacity='0.32'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 14px 3px #4a040b, inset 6px 6px 18px #e2404a55;
+}
+.rfb-xmas-2 .rfb-doric-stone {
+    --xm-spot: #ffffffb0;
+    background-color: #d3e3f4;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M75 75L75 31M75 51L65 41M75 51L85 41M75 75L113 53M96 63L100 49M96 63L110 67M75 75L113 97M96 87L110 83M96 87L100 101M75 75L75 119M75 99L85 109M75 99L65 109M75 75L37 97M54 87L50 101M54 87L40 83M75 75L37 53M54 63L40 67M54 63L50 49' stroke='%23ffffff' stroke-width='8' stroke-linecap='round' fill='none' opacity='0.6'/%3E%3Cpath d='M225 225L225 181M225 201L215 191M225 201L235 191M225 225L263 203M246 213L250 199M246 213L260 217M225 225L263 247M246 237L260 233M246 237L250 251M225 225L225 269M225 249L235 259M225 249L215 259M225 225L187 247M204 237L200 251M204 237L190 233M225 225L187 203M204 213L190 217M204 213L200 199' stroke='%23ffffff' stroke-width='8' stroke-linecap='round' fill='none' opacity='0.6'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 14px 2px #6f8db8, inset 6px 6px 18px #ffffffaa;
+}
+.rfb-xmas-3 .rfb-doric-stone {
+    --xm-spot: #e6f1e6b8;
+    background-color: #2f6b49;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M75 35L105 99L45 99Z' fill='%230f3322' opacity='.35'/%3E%3Cpath d='M225 185L255 249L195 249Z' fill='%230f3322' opacity='.35'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 14px 3px #0b2416, inset 6px 6px 18px #5c9a7466;
+}
+/* Gold ribbon cross under the logo, inside the stone's octagon; the bow is in the frame art. Bands
+   are wide enough (16% of the cell) to stay a solid gold cross at phone size. */
+.rfb-xmas-ribbon {
+    position: absolute;
+    inset: 3%;
+    z-index: 1;
+    clip-path: polygon(19% 0,81% 0,100% 19%,100% 81%,81% 100%,19% 100%,0 81%,0 19%);
+    background:
+        linear-gradient(90deg, transparent 42%, #7a4c0c 42%, #f2c24e 44.5%, #fff0a8 48%, #e0a93a 53%, #8c5a10 57.5%, transparent 58%),
+        linear-gradient(180deg, transparent 42%, #7a4c0c 42%, #f2c24e 44.5%, #fff0a8 48%, #e0a93a 53%, #8c5a10 57.5%, transparent 58%);
+    filter: drop-shadow(0 0 2px #3e0308);
+}
+
+/* Same gleam as marble_auto, masked to the Christmas gold (snow, holly and berries left out). */
+.rfb-xmas .rfb-doric-gleam {
+    -webkit-mask-image: url('/images/rips_tiles/christmas/gold-gleam-mask.png');
+    mask-image: url('/images/rips_tiles/christmas/gold-gleam-mask.png');
 }

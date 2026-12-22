@@ -54,8 +54,9 @@ export const NEEDS_BY_ID = {
     // Same data source as `priceRanges` — a second skin over the same series ranges list
     // (obs-price-sign-plan.md §3).
     priceSign: ['needsSeriesPriceRanges', 'needsSeries'],
-    // Reads no data either — everything comes from its own `recipe` (rips-scene-plan.md §5).
-    ripsScene: [],
+    // Christmas mode draws the series' price ranges on its cupboard plaques, so it needs what
+    // `priceSign` needs; the Olympus scene ignores the data (rips-scene-plan.md §5).
+    ripsScene: ['needsSeriesPriceRanges', 'needsSeries'],
     // The UNION of every one of the six widgets' flags (obs-ticker-plan.md §4): the operator can
     // enable any slot at runtime and needs are static per registry id, so every source a slot might
     // read has to be on. Over-fetches when only a couple of slots are enabled — accepted, the

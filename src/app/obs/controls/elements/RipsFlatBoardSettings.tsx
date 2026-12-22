@@ -37,6 +37,7 @@ const LABELS: Record<RipsTileSet, string> = {
     clean: 'Marble, clean centre',
     icons: 'Classic icons',
     marble_auto: 'Marble auto',
+    christmas_auto: 'Christmas (tiers + frescoes)',
 }
 
 const BACK_LABELS: Record<RipsBackStyle, string> = {
