@@ -144,7 +144,9 @@ A procedural cracked-glass overlay for the 1080x1920 stream canvas. Every load g
 
 1. **Crack** (0.6 s): flash, the crack spreads from the hit point, the glass shakes.
 2. **Hold** (1.2 s by default).
-3. **Shatter** (about 1.9 s): a second jolt sweeps the crack across the screen and the glass bursts: shards blow outward from the hit (the nearest fly past the camera), then fall away.
+3. **Shatter** (about 0.8 s): a second jolt and the cracked glass breaks: big pieces drop away from the hit and fade, animated at 15 fps.
+
+The shatter is deliberately small and short. A full-screen burst of fast, spinning shards changes nearly every pixel at once, and a bitrate-capped stream encoder can't keep up: for about a second the whole picture (camera, prices, logos) turns to mush on viewers' phones. Measured through a 4.5 Mbps x264 CBR encode, the lite shatter cuts that bad patch from about 1.2 s to about 0.3 s (worst frame 16 dB → 22 dB PSNR). The original full-screen version is still available with `lite=0`.
 
 It is a single self-contained HTML file with no dependencies and no Next.js involvement.
 
@@ -165,5 +167,6 @@ It is a single self-contained HTML file with no dependencies and no Next.js invo
 | `seed=123` | Replay one specific crack instead of a random one |
 | `preview=1` | Testing view: background, help bar, keys (N new crack, C crack, S shatter, R reset), click to crack |
 | `demo=1` | Loop new cracks continuously |
+| `lite=0` | The original full-screen shatter (about 1.9 s, shards fly past the camera). Looks bigger, but breaks up the stream picture while it plays |
 
 For a layout page that embeds it instead, `window.ScreenCrack` exposes `crack({x, y, seed})`, `shatter()`, `play({hold})` and `reset()`, and the page fires a `screencrack` event with `detail.phase` set to `crack`, `hold`, `shatter` or `done`.
