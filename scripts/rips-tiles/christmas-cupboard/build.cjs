@@ -5,6 +5,7 @@
 //   plate-day / plate-night  the scene with the cupboard erased (quilted from the same rows beside it)
 //   lights                   the Christmas lights minus the cupboard garland's bulbs
 //   bg-mask / mountain-mask  the hole filled the same way as the plate; scene-alpha rebuilt from the plate
+// The plates and masks also get the far ridge beside the banners put back (see `mend` below).
 //   cup-top-*   crest, garland and the FIRST row's pillars (capitals), plaque area cut out
 //   cup-row-*   one row of plaques (the middle row of the original), repeated 1-4 times
 //   cup-base-*  the LAST row's pillars (feet), the counter and the doors, plaque area cut out
@@ -172,6 +173,71 @@ const save = (buf, w, h, name) =>
         return {buf: out, h}
     }
 
+
+    // ---- mend the sky matte beside the banners. The far ridge used to run on from the mountain's foot
+    // behind both banners to the posts, but the sky cut-out took a box out of it on either side of each
+    // banner: the mountain ended in a straight vertical edge and only torn streaks of the ridge's crest
+    // were left, with the sky (and at night the clouds) showing through under them. Put the slope back:
+    // take the crest the streaks still trace (gaps bridged, stray specks ignored) and fill everything
+    // under it with mountain from the SAME rows a little further in. One map of (pixel <- pixel) made
+    // from the day paint, used for both plates and for the two masks, so they all agree.
+    const MEND_Y0 = 160, MEND_Y1 = 214 // below this the art is solid forest
+    const MEND_FROM = 228, MEND_SLOPE = 0.5 // solid mountain starts here on the left; the ridge's own fall, px per px
+    // [first col, last col] of each gap. `near`: the side the ridge comes from ('hi' = its last col, 'lo'
+    // = its first); `foot`: that side is the mountain's cut edge, so the ridge starts at its height.
+    const POCKETS = [
+        {x0: 84, x1: 112, near: 'hi'}, {x0: 194, x1: 226, near: 'hi', foot: true},
+        {x0: 854, x1: 885, near: 'lo', foot: true}, {x0: 968, x1: 996, near: 'lo'},
+    ]
+    const mendMap = [] // [target index, source index, alpha]
+    const mendCols = [] // [x, crest y]: the mended ridge's columns, for the masks
+    for (const P of POCKETS) {
+        const n = P.x1 - P.x0 + 1, solid = (x, y) => day0[(y * W + x) * 4 + 3] >= 128
+        const topOf = (x) => { let y = MEND_Y0; while (y < MEND_Y1 && !solid(x, y)) y++; return y }
+        let crest = Array.from({length: n}, (_, k) => topOf(P.x0 + k))
+        const run = (a, r, f) => a.map((_, k) => f(...a.slice(Math.max(0, k - r), k + r + 1)))
+        crest = run(run(crest, 4, Math.min), 4, Math.max) // bridge the gaps between the streaks
+        crest = run(run(crest, 4, Math.max), 4, Math.min) // drop specks narrower than the window
+        // no cliffs: from any point the ridge falls away at most at its own slope, both ways, and at
+        // the mountain's cut edge it carries on from the mountain's height
+        const hi = P.near === 'hi'
+        let prev = P.foot ? topOf(hi ? P.x1 + 1 : P.x0 - 1) : MEND_Y1
+        for (let s = 0; s < n; s++) { const k = hi ? n - 1 - s : s; prev = crest[k] = Math.min(crest[k], prev + MEND_SLOPE) }
+        prev = MEND_Y1
+        for (let s = 0; s < n; s++) { const k = hi ? s : n - 1 - s; prev = crest[k] = Math.min(crest[k], prev + MEND_SLOPE) }
+        for (let k = 0; k < n; k++) mendCols.push([P.x0 + k, Math.round(crest[k])])
+        // the masks fade out over a few columns at the mountain's old cut edge: cover that seam too
+        if (P.foot) for (let g = 1; g <= 16; g++) { const x = hi ? P.x1 + g : P.x0 - g; mendCols.push([x, topOf(x)]) }
+        for (let k = 0; k < n; k++) for (let y = Math.round(crest[k]); y < MEND_Y1; y++) {
+            const x = P.x0 + k, i = y * W + x
+            if (day0[i * 4 + 3] === 255) continue
+            // the same rows of the mountain's left foot, as far in as this pixel is from the near side
+            // (the right side's own foot is under the village's chimney smoke)
+            let sx = MEND_FROM + (hi ? P.x1 - x : x - P.x0)
+            for (let g = 0; g < 80 && day0[(y * W + sx) * 4 + 3] < 255; g++) sx++
+            if (day0[(y * W + sx) * 4 + 3] < 255) continue
+            mendMap.push([i, y * W + sx, y === Math.round(crest[k]) ? 150 : 255])
+        }
+    }
+    const mend = (img) => {
+        const out = Buffer.from(img)
+        for (const [i, s, a] of mendMap) {
+            for (let c = 0; c < 3; c++) out[i * 4 + c] = img[s * 4 + c]
+            out[i * 4 + 3] = Math.max(img[i * 4 + 3], a)
+        }
+        return out
+    }
+    // the masks ("this is mountain", "clouds may pass here") stopped at the same cut edge: under the
+    // mended crest they take the value the mask has on the same row well inside the mountain, so its
+    // fade-out at the bottom carries straight across
+    const MASK_REF_X = 300
+    const mendMask = (img) => {
+        const out = Buffer.from(img)
+        for (const [x, y0] of mendCols) for (let y = y0; y < MEND_Y1 + 14 && y < H; y++)
+            for (let c = 0; c < 4; c++) out[(y * W + x) * 4 + c] = img[(y * W + MASK_REF_X) * 4 + c]
+        return out
+    }
+
     for (const paint of ['day', 'night']) {
         const img = await raw(`plate-${paint}.webp`)
         const top = piece(img, TOP, ROW0 + PITCH, GARLAND, ROW0 + PITCH)
@@ -180,7 +246,7 @@ const save = (buf, w, h, name) =>
         await save(top.buf, CW, top.h, `cup-top-${paint}.webp`)
         await save(row.buf, CW, row.h, `cup-row-${paint}.webp`)
         await save(base.buf, CW, base.h, `cup-base-${paint}.webp`)
-        const clean = erase(img)
+        const clean = mend(erase(img))
         await save(clean, W, H, `plate-${paint}.webp`)
         if (paint === 'day') {
             // "is the sun behind the scene?" matte, same size as before
@@ -199,7 +265,7 @@ const save = (buf, w, h, name) =>
     await save(L, CW, LY1 - LY0, 'cup-lights.webp')
     await save(rest, W, H, 'lights.webp')
 
-    for (const f of ['bg-mask.webp', 'mountain-mask.webp']) await save(erase(await raw(f)), W, H, f)
+    for (const f of ['bg-mask.webp', 'mountain-mask.webp']) await save(mendMask(erase(await raw(f))), W, H, f)
 
     // ---- ready-made cupboards: 1-4 rows at the painted row height (cup-<n>-day/night/lights.webp).
     // Same stacking as composeCupboard (src/app/obs/rips_scene/christmas/cupboard.ts): the scene uses

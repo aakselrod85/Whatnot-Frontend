@@ -26,7 +26,7 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {RIPS_VIDEOS} from '../assets'
 import {XM_ART, XM_ASSETS, XM_CLOUDS, XM_CUP, cloudSrc} from './assets'
-import {composeCupboard, type CupImages, type CupPicture} from './cupboard'
+import {composeCupboard, CUP_PLAQUE, CUP_ROWS_MAX, type CupImages, type CupPicture} from './cupboard'
 import {auroraAt, bodies, clamp, coverAt, css, rng, smooth, snowOf, stateAt, windAt, type Occlusion} from './engine'
 import type {ChristmasRecipe} from './recipe'
 import './ChristmasScene.css'
@@ -43,7 +43,8 @@ export type ChristmasDebug = {
     onState?: (s: {d: number; cover: number; n: number; fire: boolean; flakes: number}) => void
 }
 
-type Props = {w: number; h: number; recipe: ChristmasRecipe; debug?: ChristmasDebug}
+export type CupPrice = {id: string | number; label: string; count: number}
+type Props = {w: number; h: number; recipe: ChristmasRecipe; prices?: CupPrice[]; debug?: ChristmasDebug}
 
 // ---- Clouds: the prototype's travelling banks. Each ring is a row of tiles on a huge circle; one tile
 // per slot, each slot one linear rotation from off the box's right edge to off its left edge, looping.
@@ -153,7 +154,7 @@ function loadImage(src: string): HTMLImageElement {
     return im
 }
 
-export function ChristmasScene({w, h, recipe, debug}: Props) {
+export function ChristmasScene({w, h, recipe, prices, debug}: Props) {
     const rootRef = useRef<HTMLDivElement>(null)
     const debugRef = useRef(debug)
     debugRef.current = debug
@@ -165,7 +166,9 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
     const u = aw / 100
     const artH = (aw * XM_ART.h) / XM_ART.w
     const ax = (w - aw) / 2
-    const ay = Math.max(0, h - artH)
+    // Bottom-anchored: a box shorter than the art gives a negative `ay`, so the sky is what gets cut
+    // off at the top and the ground always shows.
+    const ay = h - artH
     const skyH = ay + artH * 0.583 // the sky gradient's height: down to the art's horizon
     const calm = recipe.calm
     // cloud speed: 0.7 is the prototype's pace; calm mode halves it
@@ -175,12 +178,14 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
 
     // the cupboard picture: the ready-made file at the painted row height; otherwise the pieces, loaded
     // once, put together again when rows or row height change
+    // rows: one per price when the recipe follows the price list, else the recipe's own count
+    const cupRows = recipe.cupAutoRows && prices?.length ? clamp(prices.length, 1, CUP_ROWS_MAX) : recipe.cupRows
     const [cupPic, setCupPic] = useState<CupPicture | null>(null)
     const cupImgs = useRef<Promise<CupImages> | null>(null)
     useEffect(() => {
         if (!recipe.cupboard) return
         // the painted row height: the ready-made files, nothing to build
-        if (Math.round(XM_CUP.rowH * recipe.cupRowH) === XM_CUP.rowH) { setCupPic(XM_CUP.baked[recipe.cupRows - 1]); return }
+        if (Math.round(XM_CUP.rowH * recipe.cupRowH) === XM_CUP.rowH && cupRows <= XM_CUP.baked.length) { setCupPic(XM_CUP.baked[cupRows - 1]); return }
         let live = true
         const ld = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
             const im = new Image()
@@ -192,10 +197,10 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
         cupImgs.current ??= Promise.all([pair(XM_CUP.top), pair(XM_CUP.row), pair(XM_CUP.base), ld(XM_CUP.lights)])
             .then(([top, row, base, lights]) => ({top, row, base, lights}))
         cupImgs.current
-            .then((im) => { if (live) setCupPic(composeCupboard(im, recipe.cupRows, recipe.cupRowH)) })
+            .then((im) => { if (live) setCupPic(composeCupboard(im, cupRows, recipe.cupRowH)) })
             .catch(() => { cupImgs.current = null }) // try again on the next change
         return () => { live = false }
-    }, [recipe.cupboard, recipe.cupRows, recipe.cupRowH])
+    }, [recipe.cupboard, cupRows, recipe.cupRowH])
     const showSparks = recipe.sparks && !calm
     const swayBanners = recipe.banners && !calm
 
@@ -637,6 +642,18 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
                 {cupPic && <img src={cupPic.day} alt="" draggable={false}/>}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {cupPic && <img className="xm-nt" src={cupPic.night} alt="" draggable={false}/>}
+                {/* prices: under the light layers, so they are dimmed and warmed with the wood */}
+                {cupPic && (prices ?? []).slice(0, cupPic.rows).map((p, i) => {
+                    const k = recipe.cupScale
+                    const top = ((XM_CUP.topH - XM_CUP.rowH) + i * cupPic.rowH + CUP_PLAQUE.centreShift) * k
+                    const row: CSSProperties = {top: ap(top), height: ap(cupPic.rowH * k), fontSize: ap(cupPic.rowH * 0.42 * recipe.cupFontScale * k)}
+                    return (
+                        <div key={p.id} className="xm-pr" style={row}>
+                            <span className="xm-pr-l" style={{left: ap(CUP_PLAQUE.label.x0 * k), width: ap((CUP_PLAQUE.label.x1 - CUP_PLAQUE.label.x0) * k)}}>{p.label}</span>
+                            <span className="xm-pr-c" style={{left: ap(CUP_PLAQUE.count.x0 * k), width: ap((CUP_PLAQUE.count.x1 - CUP_PLAQUE.count.x0) * k)}}>{p.count}</span>
+                        </div>
+                    )
+                })}
             </div>
             <div className="xm-lit xm-shade" style={cupLit}><i/></div>
             <div className="xm-lit xm-sunl" style={cupLit}><i/></div>

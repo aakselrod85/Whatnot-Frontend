@@ -16,16 +16,24 @@
 //   ?weather=snow  auto | clear | cloudy | snow        ?calm=1   calm mode
 //   ?sold=12       cells already sold on the board under the scene (Christmas tiers + fresco back)
 //   ?board=0       hide the board (with ?bare=1 the board is shown only if ?board=1)
-//   ?rows=4        price cupboard rows (1..4, 0 = no cupboard)   ?rh=1.4 row height   ?cs=1.1 cupboard size   ?cx=20&cy=-10 nudge (scenery px)
+//   ?rows=4        price cupboard rows (1..12, 0 = no cupboard)   ?rh=1.4 row height   ?cs=1.1 cupboard size   ?cx=20&cy=-10 nudge (scenery px)
+//   ?prices=5      draw N sample price ranges on the plaques (rows follow them)   ?fs=1.2 price text size (0.5..2)
 //   ?phone=1       phone view: the whole 1080x1920 stream canvas on an iPhone-size screen, filled the way
 //                  the app fills it (by height, sides cropped)
 // No auth/login handling here on purpose — this page never calls the backend.
 
 import {useEffect, useMemo, useRef, useState} from 'react'
-import {ChristmasScene, type ChristmasDebug} from '@/app/obs/rips_scene/christmas/ChristmasScene'
+import {ChristmasScene, type ChristmasDebug, type CupPrice} from '@/app/obs/rips_scene/christmas/ChristmasScene'
 import {DEFAULT_CHRISTMAS, XM_WEATHERS, type ChristmasRecipe} from '@/app/obs/rips_scene/christmas/recipe'
-import {CUP_ROWH_MAX, CUP_ROWH_MIN} from '@/app/obs/rips_scene/christmas/cupboard'
+import {CUP_ROWH_MAX, CUP_ROWH_MIN, CUP_ROWS_MAX} from '@/app/obs/rips_scene/christmas/cupboard'
 import {BOARD_H, useChristmasBoardPreview} from './ChristmasBoardPreview'
+
+const SAMPLE_EDGES = [1, 10, 25, 50, 100, 200, 350, 500, 750, 1000, 1500, 2500]
+const samplePrices = (n: number): CupPrice[] => Array.from({length: n}, (_, i) => ({
+    id: i,
+    label: i === n - 1 ? `$${SAMPLE_EDGES[Math.min(i, 11)]}+` : `$${SAMPLE_EDGES[Math.min(i, 11)]} - $${SAMPLE_EDGES[Math.min(i + 1, 11)] - 1}`,
+    count: [12, 7, 24, 3, 18, 9, 31, 5, 14, 2, 21, 8][i % 12],
+}))
 
 type Readout = {d: number; cover: number; n: number; fire: boolean; flakes: number}
 
@@ -47,6 +55,7 @@ export default function RipsChristmasSetupPage() {
     const [boardOn, setBoardOn] = useState<boolean | null>(null)
     const [initialSold, setInitialSold] = useState(0)
     const [phone, setPhone] = useState(false)
+    const [priceN, setPriceN] = useState(0)
     // The page's own clock, in days. `t0`/`at` let it be paused, scrubbed and re-timed without a jump.
     const clk = useRef({t0: 0, at: 0, secs: 300, running: true})
     const exactRef = useRef(false)
@@ -79,11 +88,14 @@ export default function RipsChristmasSetupPage() {
             weather: (XM_WEATHERS as readonly string[]).includes(wz ?? '') ? (wz as ChristmasRecipe['weather']) : r.weather,
             calm: p.get('calm') === '1',
         }))
+        setPriceN(Math.max(0, Math.min(CUP_ROWS_MAX, Math.round(num('prices') ?? 0))))
+        const fs = num('fs')
         const rows = num('rows'), rh = num('rh'), cs = num('cs'), cx = num('cx'), cy = num('cy')
         setRecipe((r) => ({
             ...r,
             cupboard: rows === null ? r.cupboard : rows > 0,
-            cupRows: rows ? Math.max(1, Math.min(4, Math.round(rows))) : r.cupRows,
+            cupRows: rows ? Math.max(1, Math.min(CUP_ROWS_MAX, Math.round(rows))) : r.cupRows,
+            cupFontScale: fs === null ? r.cupFontScale : Math.max(0.5, Math.min(2, fs)),
             cupRowH: rh === null ? r.cupRowH : Math.max(CUP_ROWH_MIN, Math.min(CUP_ROWH_MAX, rh)),
             cupScale: cs === null ? r.cupScale : Math.max(0.5, Math.min(1.5, cs)),
             cupX: cx === null ? r.cupX : Math.max(-400, Math.min(400, cx)),
@@ -106,10 +118,11 @@ export default function RipsChristmasSetupPage() {
     const debug = useMemo<ChristmasDebug>(() => ({clock: () => now(), daySeconds: () => clk.current.secs, onState: setReadout}), []) // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!mounted || boardOn === null) return null
-    return <Preview {...{phone, setPhone, exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d: readout ? readout.d : 0, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}}/>
+    return <Preview {...{priceN, setPriceN, phone, setPhone, exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d: readout ? readout.d : 0, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}}/>
 }
 
 type PreviewProps = {
+    priceN: number; setPriceN: (v: number) => void
     phone: boolean; setPhone: (v: boolean) => void
     exact: boolean; setExact: (v: boolean) => void
     bare: boolean; boardOn: boolean; initialSold: number; height: number; recipe: ChristmasRecipe; debug: ChristmasDebug; fit: number
@@ -122,12 +135,13 @@ type PreviewProps = {
 }
 
 // Split out so the board hook mounts only after the URL is read (its initial sales come from ?sold).
-function Preview({phone, setPhone, exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}: PreviewProps) {
+function Preview({priceN, setPriceN, phone, setPhone, exact, setExact, bare, boardOn, initialSold, height, recipe, debug, fit, d, readout, running, secs, setRunning, setSecs, setHeight, setRecipe, rebase, now, clk}: PreviewProps) {
     const board = useChristmasBoardPreview(initialSold)
+    const prices = useMemo(() => (priceN > 0 ? samplePrices(priceN) : undefined), [priceN])
     const stackH = height + (boardOn ? BOARD_H : 0)
     const stack = (
         <>
-            <ChristmasScene w={1080} h={height} recipe={recipe} debug={debug}/>
+            <ChristmasScene w={1080} h={height} recipe={recipe} prices={prices} debug={debug}/>
             {boardOn && <div style={{background: '#0b1222'}}>{board.board}</div>}
         </>
     )
@@ -192,7 +206,7 @@ function Preview({phone, setPhone, exact, setExact, bare, boardOn, initialSold, 
                     Cupboard{' '}
                     <select value={recipe.cupboard ? recipe.cupRows : 0} onChange={(e) => { const v = Number(e.target.value); set(v ? {cupboard: true, cupRows: v} : {cupboard: false}) }}>
                         <option value={0}>off</option>
-                        {[1, 2, 3, 4].map((v) => <option key={v} value={v}>{v} row{v > 1 ? 's' : ''}</option>)}
+                        {Array.from({length: CUP_ROWS_MAX}, (_, i) => i + 1).map((v) => <option key={v} value={v}>{v} row{v > 1 ? 's' : ''}</option>)}
                     </select>{' '}
                     row height {Math.round(recipe.cupRowH * 100)}%{' '}
                     <input type="range" min={CUP_ROWH_MIN} max={CUP_ROWH_MAX} step={0.01} value={recipe.cupRowH} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupRowH: Number(e.target.value)})}/>
@@ -200,6 +214,15 @@ function Preview({phone, setPhone, exact, setExact, bare, boardOn, initialSold, 
                     <input type="range" min={0.5} max={1.5} step={0.01} value={recipe.cupScale} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupScale: Number(e.target.value)})}/>
                     {' '}x <input type="range" min={-400} max={400} value={recipe.cupX} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupX: Number(e.target.value)})}/>
                     {' '}y <input type="range" min={-250} max={100} value={recipe.cupY} style={{width: 70, verticalAlign: 'middle'}} onChange={(e) => set({cupY: Number(e.target.value)})}/>
+                </label>
+                <label>
+                    Sample prices{' '}
+                    <select value={priceN} onChange={(e) => setPriceN(Number(e.target.value))}>
+                        <option value={0}>none</option>
+                        {Array.from({length: CUP_ROWS_MAX}, (_, i) => i + 1).map((v) => <option key={v} value={v}>{v}</option>)}
+                    </select>{' '}
+                    text {Math.round(recipe.cupFontScale * 100)}%{' '}
+                    <input type="range" min={0.5} max={2} step={0.01} value={recipe.cupFontScale} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupFontScale: Number(e.target.value)})}/>
                 </label>
                 <label title="The whole stream canvas on a phone screen, as a viewer sees it.">
                     <input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)}/> Phone view

@@ -80,6 +80,9 @@
 .xm-cup>*{position:absolute;pointer-events:none;left:0;top:0}
 .xm-cuppc img{position:absolute;inset:0;width:100%;height:100%}
 .xm-cuppc img.xm-nt{opacity:var(--n)}
+/* live prices on the plaques; typography copied from priceSign's .psn-label/.psn-count */
+.xm-pr{position:absolute;left:0;width:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-weight:700;pointer-events:none}
+.xm-pr>span{position:absolute;top:0;height:100%;display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1;color:#3a2a14;text-shadow:0 1px 0 rgba(255,255,255,.35)}
 .xm-plate img{position:absolute;inset:0;width:100%;height:100%}
 .xm-plate img.xm-nt{opacity:var(--n)}
 .xm-haze{width:100%;height:100%;-webkit-mask:url(/images/rips_scene/christmas/mountain-mask.webp) 0 0/100% 100% no-repeat;mask:url(/images/rips_scene/christmas/mountain-mask.webp) 0 0/100% 100% no-repeat}

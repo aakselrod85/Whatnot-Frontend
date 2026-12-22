@@ -15,6 +15,12 @@ import {XM_CUP} from './assets'
 const BAND0 = 13, BAND1 = 27
 export const CUP_ROWH_MIN = 0.7 // 27 px: the band keeps 3 of its 14 px
 export const CUP_ROWH_MAX = 1.8
+export const CUP_ROWS_MAX = 12
+
+// Where the plaques sit inside a row, in row/art px (measured on cup-row-day.webp, 284 x 38): the
+// big cream plaque, the small one, and how far below the row's middle the plaques' centre is. The
+// shift holds when a row is stretched, since only the middle band stretches.
+export const CUP_PLAQUE = {label: {x0: 53, x1: 192}, count: {x0: 203, x1: 233}, centreShift: 2.5}
 
 export type CupImages = {
     top: {day: CanvasImageSource; night: CanvasImageSource}
@@ -22,7 +28,7 @@ export type CupImages = {
     base: {day: CanvasImageSource; night: CanvasImageSource}
     lights: CanvasImageSource
 }
-export type CupPicture = {day: string; night: string; lights: string; w: number; h: number} // data URLs, art px
+export type CupPicture = {day: string; night: string; lights: string; w: number; h: number; rows: number; rowH: number} // data URLs, art px; rowH = one row's height in this picture
 
 /** The whole cupboard at `rows` rows, each `rowH` times its painted height, as PNG data URLs. */
 export function composeCupboard(im: CupImages, rows: number, rowH: number): CupPicture {
@@ -61,5 +67,5 @@ export function composeCupboard(im: CupImages, rows: number, rowH: number): CupP
     }
     const lc = canvas()
     top(lc.getContext('2d')!, im.lights)
-    return {day: paint('day'), night: paint('night'), lights: lc.toDataURL('image/png'), w, h}
+    return {day: paint('day'), night: paint('night'), lights: lc.toDataURL('image/png'), w, h, rows, rowH: RH}
 }

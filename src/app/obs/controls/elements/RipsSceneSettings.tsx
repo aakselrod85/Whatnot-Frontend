@@ -20,7 +20,7 @@ import {
     XM_WEATHERS,
     type ChristmasRecipe,
 } from '@/app/obs/rips_scene/christmas/recipe'
-import {CUP_ROWH_MAX, CUP_ROWH_MIN} from '@/app/obs/rips_scene/christmas/cupboard'
+import {CUP_ROWH_MAX, CUP_ROWH_MIN, CUP_ROWS_MAX} from '@/app/obs/rips_scene/christmas/cupboard'
 import type {PatchElement} from './ElementBlock'
 import {JsonField, isCustomBlob} from './JsonField'
 
@@ -116,15 +116,20 @@ export default function RipsSceneSettings({elementKey, element, onPatchElement}:
                             <label className="small mb-0 ms-2" htmlFor={id('cuprows')}>Rows</label>
                             <select id={id('cuprows')} className="form-select form-select-sm w-auto" value={xm.cupRows} disabled={!xm.cupboard}
                                 onChange={(e) => setXm({cupRows: Number(e.target.value)})}>
-                                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+                                {Array.from({length: CUP_ROWS_MAX}, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
                             </select>
+                            <div className="form-check mb-0 ms-2">
+                                <input id={id('cupauto')} type="checkbox" className="form-check-input" checked={xm.cupAutoRows} disabled={!xm.cupboard} onChange={(e) => setXm({cupAutoRows: e.target.checked})}/>
+                                <label className="form-check-label small" htmlFor={id('cupauto')}>Rows follow price ranges</label>
+                            </div>
                             <button type="button" className="btn btn-sm btn-outline-secondary ms-auto" disabled={!xm.cupboard}
-                                onClick={() => setXm({cupRowH: DEFAULT_CHRISTMAS.cupRowH, cupScale: DEFAULT_CHRISTMAS.cupScale, cupX: DEFAULT_CHRISTMAS.cupX, cupY: DEFAULT_CHRISTMAS.cupY})}>
+                                onClick={() => setXm({cupRowH: DEFAULT_CHRISTMAS.cupRowH, cupScale: DEFAULT_CHRISTMAS.cupScale, cupX: DEFAULT_CHRISTMAS.cupX, cupY: DEFAULT_CHRISTMAS.cupY, cupFontScale: DEFAULT_CHRISTMAS.cupFontScale})}>
                                 Back to its spot
                             </button>
                         </div>
                         {([
                             ['cupRowH', 'Row height', CUP_ROWH_MIN, CUP_ROWH_MAX, 0.01, (v: number) => `${Math.round(v * 100)}%`],
+                            ['cupFontScale', 'Text size', 0.5, 2, 0.01, (v: number) => `${Math.round(v * 100)}%`],
                             ['cupScale', 'Size', 0.5, 1.5, 0.01, (v: number) => `${Math.round(v * 100)}%`],
                             ['cupX', 'Left / right', -400, 400, 1, (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} px`],
                             ['cupY', 'Up / down', -250, 100, 1, (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} px`],
@@ -139,7 +144,9 @@ export default function RipsSceneSettings({elementKey, element, onPatchElement}:
                         <div className="small text-muted">
                             Stands where it was painted. More or taller rows grow it upward (only the plaques&apos; plain
                             middle stretches); size scales the whole cupboard and keeps its feet in place. Px are scenery px
-                            (1080 = full scenery width). Re-align anything laid over the plaques after a change.
+                            (1080 = full scenery width). The scene draws the series&apos; price ranges on the plaques; with
+                            &quot;Rows follow price ranges&quot; on, the row count is the number of ranges (1-12), and Rows is used
+                            only when there are none. Text size is relative to the Price sign&apos;s lettering.
                         </div>
                     </div>
                     <div className="form-check mb-1">

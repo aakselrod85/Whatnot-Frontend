@@ -20,7 +20,7 @@ export const XM_ASSETS = {
 
 // The price cupboard, a separate stack drawn over the plate (scripts/rips-tiles/christmas-cupboard),
 // put together at its row count and width by composeCupboard (./cupboard.ts):
-// a top (crest, garland, first row's pillar capitals), a row of plaques repeated 1-4 times and a base
+// a top (crest, garland, first row's pillar capitals), a row of plaques repeated 1-12 times (ready-made files only for 1-4) and a base
 // (last row's pillar feet, counter, doors). All three are `w` wide with the same left edge. The top's
 // last `rowH` px and the base's first `rowH` px are row slots with the plaques cut out, so they lay
 // their pillars over the first and last row. At 3 rows, scale 1 and no nudge the stack sits exactly
@@ -37,7 +37,7 @@ export const XM_CUP = {
     // script. The scene uses these as they are at 100% row height; they also work as plain images.
     baked: [1, 2, 3, 4].map((n) => ({
         day: `${BASE}/cup-${n}-day.webp`, night: `${BASE}/cup-${n}-night.webp`, lights: `${BASE}/cup-${n}-lights.webp`,
-        w: 284, h: 214 + 38 * n,
+        w: 284, h: 214 + 38 * n, rows: n, rowH: 38,
     })),
 } as const
 

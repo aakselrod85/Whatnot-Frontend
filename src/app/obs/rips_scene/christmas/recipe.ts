@@ -7,7 +7,7 @@
 // These are the manager-facing switches. They travel in the layout config as the element's
 // `christmas` blob and are read ONLY through `mergeChristmas` (same rule as mergeRecipe).
 
-import {CUP_ROWH_MAX, CUP_ROWH_MIN} from './cupboard'
+import {CUP_ROWH_MAX, CUP_ROWH_MIN, CUP_ROWS_MAX} from './cupboard'
 
 export const RIPS_THEMES = ['olympus', 'christmas'] as const
 export type RipsTheme = (typeof RIPS_THEMES)[number]
@@ -51,16 +51,20 @@ export type ChristmasRecipe = {
     sparks: boolean
     smoke: boolean
     lights: boolean // Christmas lights on the tree, garlands and posts, lit together with the fires
-    // The price cupboard (a separate stack over the scenery, see XM_CUP and cupboard.ts): off, or 1-4
+    // The price cupboard (a separate stack over the scenery, see XM_CUP and cupboard.ts): off, or 1-12
     // rows of plaques, each row taller or shorter than painted. It stands where it was painted; more
     // or taller rows grow it upward, and size scales the whole thing with its feet staying put. Nudges
     // are in scenery px (1080 = the scenery's full width).
     cupboard: boolean
-    cupRows: number // 1..4
+    cupRows: number // 1..CUP_ROWS_MAX
+    // When the scene is given a price list, the row count is the number of prices (1..CUP_ROWS_MAX)
+    // and cupRows is only the fallback for no prices.
+    cupAutoRows: boolean
     cupRowH: number // CUP_ROWH_MIN..CUP_ROWH_MAX, share of a row's painted height
     cupScale: number // 0.5..1.5, the whole cupboard
     cupX: number // -400..400, + is right
     cupY: number // -250..100, + is down
+    cupFontScale: number // 0.5..2, price text size relative to priceSign's (0.42 of the row height)
 }
 
 export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
@@ -82,10 +86,12 @@ export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
     lights: true,
     cupboard: true,
     cupRows: 3,
+    cupAutoRows: true,
     cupRowH: 1,
     cupScale: 1,
     cupX: 0,
     cupY: 0,
+    cupFontScale: 1,
 }
 
 const clampNum = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -118,10 +124,12 @@ export function mergeChristmas(raw: unknown): ChristmasRecipe {
         smoke: bool('smoke'),
         lights: bool('lights'),
         cupboard: bool('cupboard'),
-        cupRows: Math.round(num('cupRows', 1, 4)),
+        cupRows: Math.round(num('cupRows', 1, CUP_ROWS_MAX)),
+        cupAutoRows: bool('cupAutoRows'),
         cupRowH: num('cupRowH', CUP_ROWH_MIN, CUP_ROWH_MAX),
         cupScale: num('cupScale', 0.5, 1.5),
         cupX: num('cupX', -400, 400),
         cupY: num('cupY', -250, 100),
+        cupFontScale: num('cupFontScale', 0.5, 2),
     }
 }
