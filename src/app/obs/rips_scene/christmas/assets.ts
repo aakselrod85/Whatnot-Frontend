@@ -33,6 +33,12 @@ export const XM_CUP = {
     row: {day: `${BASE}/cup-row-day.webp`, night: `${BASE}/cup-row-night.webp`},
     base: {day: `${BASE}/cup-base-day.webp`, night: `${BASE}/cup-base-night.webp`},
     lights: `${BASE}/cup-lights.webp`, // the garland's bulbs, same box as the top
+    // Ready-made cupboards at the painted row height, 1-4 rows (index = rows - 1), built by the same
+    // script. The scene uses these as they are at 100% row height; they also work as plain images.
+    baked: [1, 2, 3, 4].map((n) => ({
+        day: `${BASE}/cup-${n}-day.webp`, night: `${BASE}/cup-${n}-night.webp`, lights: `${BASE}/cup-${n}-lights.webp`,
+        w: 284, h: 214 + 38 * n,
+    })),
 } as const
 
 // Clouds: lifted out of the channel's own cloud paintings (TopCloudLayer1-4.png, MiddleCloud.png),

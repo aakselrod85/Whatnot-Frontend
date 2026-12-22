@@ -173,11 +173,14 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
     const rings = useMemo(() => ringGeometry(50 / recipe.artScale), [recipe.artScale])
     const showSnow = recipe.snow && !calm
 
-    // the cupboard picture: pieces loaded once, put together again when rows or row height change
+    // the cupboard picture: the ready-made file at the painted row height; otherwise the pieces, loaded
+    // once, put together again when rows or row height change
     const [cupPic, setCupPic] = useState<CupPicture | null>(null)
     const cupImgs = useRef<Promise<CupImages> | null>(null)
     useEffect(() => {
         if (!recipe.cupboard) return
+        // the painted row height: the ready-made files, nothing to build
+        if (Math.round(XM_CUP.rowH * recipe.cupRowH) === XM_CUP.rowH) { setCupPic(XM_CUP.baked[recipe.cupRows - 1]); return }
         let live = true
         const ld = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
             const im = new Image()

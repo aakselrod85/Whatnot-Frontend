@@ -54,7 +54,11 @@ browser source lands on the same moment and weather.
   drawn after the front clouds with its own copies of the plate's light layers, so it is lit like the
   art wherever it stands; the garland's bulbs come on with the other Christmas lights. Live prices are
   meant to come from an element placed over the plaques.
-- Plates, cupboard pieces, `lights.webp`, `bg-mask.webp`, `mountain-mask.webp` and `scene-alpha.png` are
+- `cup-1-*` … `cup-4-*` (`-day`, `-night`, `-lights`) — the ready-made cupboard at 1-4 rows and the
+  painted row height, 284 px wide and 252 / 290 / 328 / 366 px tall. The scene uses these as they are
+  whenever row height is 100%; it only builds the cupboard from the pieces (`cupboard.ts`, on a canvas,
+  once per change) for any other row height.
+- Plates, cupboard pieces, ready-made cupboards, `lights.webp`, `bg-mask.webp`, `mountain-mask.webp` and `scene-alpha.png` are
   built by `node scripts/rips-tiles/christmas-cupboard/build.cjs` from the original art with the
   cupboard painted in (`scripts/rips-tiles/christmas-cupboard/source/`). Lossless WebP.
 - `cloud-*.webp`, `cloud-bank.webp` — cut from the channel's own cloud paintings by
@@ -79,3 +83,22 @@ Clouds follow the scene clock (a paused preview clock stops them) but always cro
 pace: a cloud takes minutes to cross, so the forecast gives each DAY one character (clear, fair,
 cloudy, overcast, snowy) instead of changing weather several times a day, which clouds could not show.
 Clear nights bring the northern lights. At noon the sun passes just behind the summit and dims briefly.
+
+## Cupboard in OBS
+
+Nothing to set up: the cupboard is drawn inside the Rips scene's browser source and changed from the
+controls page (Rips scene → Price cupboard). It is lit with the scene, and clouds pass behind it.
+
+To use a ready-made one OUTSIDE the scene instead (turn the scene's cupboard off), add
+`public/images/rips_scene/christmas/cup-<rows>-day.webp` as an OBS Image source, scaled to the scenery
+size (default 90%), with its bottom-centre at the cupboard's spot. In stream px, for a scene box at
+(`X`, `Y`), `W` wide and `H` tall, at scenery size `k` (0.9 by default):
+
+- scale: `k * W / 1080` (0.9 for a full-width box)
+- left: `X + W * (1 - k) / 2 + 400 * k * W / 1080`
+- bottom: `Y + H - (498 - 476) * k * W / 1080`
+
+Full-width box at the top, default 90%: left **414**, bottom **H − 19.8** (478.2 for the recommended
+498 px box, 620.2 for the 640 px default box), scale **90%**. A static image does not follow the day
+and night; the scene's own cupboard does.
+

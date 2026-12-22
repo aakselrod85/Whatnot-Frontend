@@ -200,5 +200,45 @@ const save = (buf, w, h, name) =>
     await save(rest, W, H, 'lights.webp')
 
     for (const f of ['bg-mask.webp', 'mountain-mask.webp']) await save(erase(await raw(f)), W, H, f)
+
+    // ---- ready-made cupboards: 1-4 rows at the painted row height (cup-<n>-day/night/lights.webp).
+    // Same stacking as composeCupboard (src/app/obs/rips_scene/christmas/cupboard.ts): the scene uses
+    // these files as they are at 100% row height, and they work as plain images anywhere else.
+    const LAP = ROW0 - TOP // the top's own height above its row slot
+    const over = (dst, dh, src, sh, y, fade) => { // src (CW wide) over dst at row y; `fade`: alpha per src row
+        for (let sy = 0; sy < sh; sy++) {
+            const dy = y + sy
+            if (dy < 0 || dy >= dh) continue
+            const f = fade ? fade(sy) : 1
+            for (let x = 0; x < CW; x++) {
+                const s = (sy * CW + x) * 4, d = (dy * CW + x) * 4
+                const sa = (src[s + 3] / 255) * f, da = dst[d + 3] / 255, oa = sa + da * (1 - sa)
+                if (oa <= 0) continue
+                for (let c = 0; c < 3; c++) dst[d + c] = Math.round((src[s + c] * sa + dst[d + c] * da * (1 - sa)) / oa)
+                dst[d + 3] = Math.round(oa * 255)
+            }
+        }
+    }
+    const rawPiece = async (f) => (await sharp(path.join(OUT, f)).ensureAlpha().raw().toBuffer({resolveWithObject: true})).data
+    const TOPH = ROW0 + PITCH - TOP, BASEH = BOTTOM - ROW0 - 2 * PITCH
+    // one row: the top's capitals would sit on the base's feet, so it fades out just under the garland
+    const oneRowFade = (sy) => Math.max(0, Math.min(1, (TOPH * 0.839 - sy) / (TOPH * (0.839 - 0.806))))
+    const lightsPiece = await rawPiece('cup-lights.webp')
+    for (let n = 1; n <= 4; n++) {
+        const h = LAP + n * PITCH + BASEH - PITCH
+        const fade = n === 1 ? oneRowFade : null
+        for (const paint of ['day', 'night']) {
+            const out = Buffer.alloc(CW * h * 4)
+            const rowP = await rawPiece(`cup-row-${paint}.webp`)
+            for (let k = 0; k < n; k++) over(out, h, rowP, PITCH, LAP + k * PITCH)
+            over(out, h, await rawPiece(`cup-base-${paint}.webp`), BASEH, LAP + (n - 1) * PITCH)
+            over(out, h, await rawPiece(`cup-top-${paint}.webp`), TOPH, 0, fade)
+            await save(out, CW, h, `cup-${n}-${paint}.webp`)
+        }
+        const lo = Buffer.alloc(CW * h * 4)
+        over(lo, h, lightsPiece, TOPH, 0, fade)
+        await save(lo, CW, h, `cup-${n}-lights.webp`)
+        console.log(`cup-${n}: ${CW} x ${h}`)
+    }
     console.log('cupboard pieces: width', CW, 'top', ROW0 + PITCH - TOP, 'row', PITCH, 'base', BOTTOM - ROW0 - 2 * PITCH)
 })()
