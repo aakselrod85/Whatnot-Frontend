@@ -25,11 +25,11 @@ cupboard.
 | Calm mode | No snow or sparks, still banners, half-speed clouds — for a struggling encoder |
 | Scenery size | 75-100% of the width (default 90%). Smaller = more sky on top, and crisper art (source is 1024 px wide) |
 | Toggles | Snow, clouds, northern lights, banner sway, sparks, smoke, Christmas lights |
-| Price cupboard | On/off, 1-4 rows of plaques, size 50-150%, left/right and up/down nudge. Default: 3 rows, exactly where it was painted. More rows grow it upward; size keeps its feet in place. **Back to its spot** resets size and nudge |
+| Price cupboard | On/off, 1-4 rows of plaques, width 93-180%, left/right and up/down nudge. Default: 3 rows, exactly where it was painted. More rows grow it upward; width only widens it (the big plaques stretch in their plain middle, the garland and a plank strip by each pillar repeat; carvings, crest, bow and knobs never distort) and keeps it centred. **Back to its spot** resets width and nudge |
 
 Fires, lantern glows and the Christmas lights come on together at dusk and go out after sunrise.
 
-Preview without a stream: `/obs/setup/rips_christmas` (cupboard: `?rows=1..4` (`0` = off), `?cs=` size, `?cx=`/`?cy=` nudge; URL parameters are listed at the top of that
+Preview without a stream: `/obs/setup/rips_christmas` (cupboard: `?rows=1..4` (`0` = off), `?cw=` width, `?cx=`/`?cy=` nudge; URL parameters are listed at the top of that
 page's source; `?bare=1` gives the bare scene for a capture or an OBS test source; the board with the Christmas tiles
 and frescoes is shown under the scene, `?sold=12` pre-sells cells; `?px=1` is pixel-exact, one stream px per
 screen px — on a retina screen the normal view doubles every pixel and looks softer than the stream).
@@ -49,7 +49,7 @@ browser source lands on the same moment and weather.
 - `plate-day.webp` / `plate-night.webp` — the scene with the sky cut out, 1080 x 498, **without the
   price cupboard**: the background behind it is quilted from the same rows beside it.
 - `cup-top-*`, `cup-row-*`, `cup-base-*` (day and night), `cup-lights.webp` — the price cupboard as a
-  stack (`XM_CUP`, `cupLayout` in `assets.ts`): the top (crest, garland, first row's pillar capitals), a
+  stack (`XM_CUP` in `assets.ts`, put together by `composeCupboard` in `cupboard.ts`): the top (crest, garland, first row's pillar capitals), a
   row of blank plaques repeated 1-4 times, and the base (last row's pillar feet, counter, doors). It is
   drawn after the front clouds with its own copies of the plate's light layers, so it is lit like the
   art wherever it stands; the garland's bulbs come on with the other Christmas lights. Live prices are

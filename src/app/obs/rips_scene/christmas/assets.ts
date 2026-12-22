@@ -18,12 +18,14 @@ export const XM_ASSETS = {
     bannerR: {day: `${BASE}/banner-R-day.webp`, night: `${BASE}/banner-R-night.webp`},
 } as const
 
-// The price cupboard, a separate stack drawn over the plate (scripts/rips-tiles/christmas-cupboard):
+// The price cupboard, a separate stack drawn over the plate (scripts/rips-tiles/christmas-cupboard),
+// put together at its row count and width by composeCupboard (./cupboard.ts):
 // a top (crest, garland, first row's pillar capitals), a row of plaques repeated 1-4 times and a base
 // (last row's pillar feet, counter, doors). All three are `w` wide with the same left edge. The top's
 // last `rowH` px and the base's first `rowH` px are row slots with the plaques cut out, so they lay
 // their pillars over the first and last row. At 3 rows, scale 1 and no nudge the stack sits exactly
-// where the cupboard was painted: left edge `x`, bottom edge `bottom` (art px).
+// where the cupboard was painted: left edge `x`, bottom edge `bottom` (art px). It is placed by the
+// centre of its bottom edge, so more rows grow it upward and more width spreads it both ways.
 export const XM_CUP = {
     x: 400, w: 284, bottom: 476,
     topH: 124, rowH: 38, baseH: 166,
@@ -32,20 +34,6 @@ export const XM_CUP = {
     base: {day: `${BASE}/cup-base-day.webp`, night: `${BASE}/cup-base-night.webp`},
     lights: `${BASE}/cup-lights.webp`, // the garland's bulbs, same box as the top
 } as const
-
-export type CupRect = {x: number; y: number; w: number; h: number} // art px
-
-/** Where each piece of the cupboard goes, in art px: bottom-centre anchored, so more rows grow it
- *  upward and `scale` keeps its feet on the same spot. */
-export function cupLayout(rows: number, scale: number, dx: number, dy: number) {
-    const C = XM_CUP
-    const cx = C.x + C.w / 2 + dx, by = C.bottom + dy, w = C.w * scale
-    const at = (relY: number, h: number): CupRect => ({x: cx - w / 2, y: by + relY * scale, w, h: h * scale})
-    const base = at(-C.baseH, C.baseH)
-    const slots = Array.from({length: rows}, (_, k) => at(-C.baseH - C.rowH * (rows - 1 - k), C.rowH))
-    const top = at(-C.baseH - C.rowH * (rows - 1) - (C.topH - C.rowH), C.topH)
-    return {top, slots, base}
-}
 
 // Clouds: lifted out of the channel's own cloud paintings (TopCloudLayer1-4.png, MiddleCloud.png),
 // levelled and turned white. Sizes are the files' own px.

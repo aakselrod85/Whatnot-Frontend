@@ -7,6 +7,8 @@
 // These are the manager-facing switches. They travel in the layout config as the element's
 // `christmas` blob and are read ONLY through `mergeChristmas` (same rule as mergeRecipe).
 
+import {CUP_WIDTH_MAX, CUP_WIDTH_MIN} from './cupboard'
+
 export const RIPS_THEMES = ['olympus', 'christmas'] as const
 export type RipsTheme = (typeof RIPS_THEMES)[number]
 
@@ -49,12 +51,13 @@ export type ChristmasRecipe = {
     sparks: boolean
     smoke: boolean
     lights: boolean // Christmas lights on the tree, garlands and posts, lit together with the fires
-    // The price cupboard (a separate stack over the scenery, see XM_CUP): off, or 1-4 rows of plaques.
-    // It stands where it was painted; size and nudge move it from there, its feet staying put when
-    // only the size changes. Nudges are in scenery px (1080 = the scenery's full width).
+    // The price cupboard (a separate stack over the scenery, see XM_CUP and cupboard.ts): off, or 1-4
+    // rows of plaques. It stands where it was painted. Width only widens it (longer plaques, more
+    // garland, extra planks) and keeps it centred; its height comes from the rows. Nudges are in
+    // scenery px (1080 = the scenery's full width).
     cupboard: boolean
     cupRows: number // 1..4
-    cupScale: number // 0.5..1.5
+    cupWidth: number // CUP_WIDTH_MIN..CUP_WIDTH_MAX, share of the painted width
     cupX: number // -400..400, + is right
     cupY: number // -250..100, + is down
 }
@@ -78,7 +81,7 @@ export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
     lights: true,
     cupboard: true,
     cupRows: 3,
-    cupScale: 1,
+    cupWidth: 1,
     cupX: 0,
     cupY: 0,
 }
@@ -114,7 +117,7 @@ export function mergeChristmas(raw: unknown): ChristmasRecipe {
         lights: bool('lights'),
         cupboard: bool('cupboard'),
         cupRows: Math.round(num('cupRows', 1, 4)),
-        cupScale: num('cupScale', 0.5, 1.5),
+        cupWidth: num('cupWidth', CUP_WIDTH_MIN, CUP_WIDTH_MAX),
         cupX: num('cupX', -400, 400),
         cupY: num('cupY', -250, 100),
     }

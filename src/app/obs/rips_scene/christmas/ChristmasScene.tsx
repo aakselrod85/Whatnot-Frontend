@@ -22,10 +22,11 @@
 // canvases. Everything about the LIGHT is set from one function of the clock a few times a second
 // (engine.ts), from the wall clock — a reloaded browser source lands on the same moment.
 
-import {useEffect, useMemo, useRef} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {RIPS_VIDEOS} from '../assets'
-import {XM_ART, XM_ASSETS, XM_CLOUDS, XM_CUP, cloudSrc, cupLayout, type CupRect} from './assets'
+import {XM_ART, XM_ASSETS, XM_CLOUDS, XM_CUP, cloudSrc} from './assets'
+import {composeCupboard, type CupImages, type CupPicture} from './cupboard'
 import {auroraAt, bodies, clamp, coverAt, css, rng, smooth, snowOf, stateAt, windAt, type Occlusion} from './engine'
 import type {ChristmasRecipe} from './recipe'
 import './ChristmasScene.css'
@@ -171,6 +172,27 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
     const cloudK = (recipe.cloudSpeed / 0.7) * (calm ? 0.5 : 1)
     const rings = useMemo(() => ringGeometry(50 / recipe.artScale), [recipe.artScale])
     const showSnow = recipe.snow && !calm
+
+    // the cupboard picture: pieces loaded once, put together again when rows or width change
+    const [cupPic, setCupPic] = useState<CupPicture | null>(null)
+    const cupImgs = useRef<Promise<CupImages> | null>(null)
+    useEffect(() => {
+        if (!recipe.cupboard) return
+        let live = true
+        const ld = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
+            const im = new Image()
+            im.onload = () => ok(im)
+            im.onerror = fail
+            im.src = src
+        })
+        const pair = (p: {day: string; night: string}) => Promise.all([ld(p.day), ld(p.night)]).then(([day, night]) => ({day, night}))
+        cupImgs.current ??= Promise.all([pair(XM_CUP.top), pair(XM_CUP.row), pair(XM_CUP.base), ld(XM_CUP.lights)])
+            .then(([top, row, base, lights]) => ({top, row, base, lights}))
+        cupImgs.current
+            .then((im) => { if (live) setCupPic(composeCupboard(im, recipe.cupRows, recipe.cupWidth)) })
+            .catch(() => { cupImgs.current = null }) // try again on the next change
+        return () => { live = false }
+    }, [recipe.cupboard, recipe.cupRows, recipe.cupWidth])
     const showSparks = recipe.sparks && !calm
     const swayBanners = recipe.banners && !calm
 
@@ -589,40 +611,37 @@ export function ChristmasScene({w, h, recipe, debug}: Props) {
             <img className="xm-lights" src={XM_ASSETS.lights} alt="" draggable={false}/>
         </div>
     )
-    // The price cupboard: its pieces (day paint, night cross-faded over it), then its OWN copies of the
-    // plate's light layers, masked to the pieces, so it is lit like the art wherever it stands. It comes
-    // after the front clouds: it is furniture, and clouds pass behind it.
+    // The price cupboard: one picture put together from its pieces (cupboard.ts) at the chosen rows
+    // and width, day paint with the night cross-faded over it, then its OWN copies of the plate's light
+    // layers masked to it, so it is lit like the art wherever it stands. It comes after the front
+    // clouds: it is furniture, and clouds pass behind it. Its elements stay mounted while it is on, so
+    // the light loop keeps hold of them while a new picture is being built.
     const ap = (v: number) => cv((v * 100) / XM_ART.w) // art px -> css px
-    const rectStyle = (r: CupRect): CSSProperties => ({left: ap(r.x), top: ap(r.y), width: ap(r.w), height: ap(r.h)})
-    const cup = cupLayout(recipe.cupRows, recipe.cupScale, recipe.cupX, recipe.cupY)
-    // one row: the top's capitals would sit on the base's feet, so the top stops just under its garland
-    const topClip = recipe.cupRows === 1 ? 'linear-gradient(#000 80.6%,transparent 83.9%)' : undefined
-    const cupPieces: Array<[string, {day: string; night: string}, CupRect, string | undefined]> = [
-        ...cup.slots.map((r, k): [string, {day: string; night: string}, CupRect, undefined] => [`r${k}`, XM_CUP.row, r, undefined]),
-        ['base', XM_CUP.base, cup.base, undefined],
-        ['top', XM_CUP.top, cup.top, topClip],
-    ]
-    const cupMaskLayers = cupPieces
-        .map(([, src, r]) => `url(${src.day}) ${ap(r.x)} ${ap(r.y)}/${ap(r.w)} ${ap(r.h)} no-repeat`)
-        .join(',')
-    const cupMask: CSSProperties = {WebkitMask: cupMaskLayers, mask: cupMaskLayers}
+    const cupBox: CSSProperties = cupPic
+        ? {
+            left: ap(XM_CUP.x + XM_CUP.w / 2 - cupPic.w / 2 + recipe.cupX),
+            top: ap(XM_CUP.bottom - cupPic.h + recipe.cupY),
+            width: ap(cupPic.w),
+            height: ap(cupPic.h),
+        }
+        : {display: 'none'}
+    const cupMaskLayer = cupPic ? `url(${cupPic.day}) ${cupBox.left} ${cupBox.top}/${cupBox.width} ${cupBox.height} no-repeat` : ''
+    const cupLit: CSSProperties = cupPic ? {WebkitMask: cupMaskLayer, mask: cupMaskLayer} : {display: 'none'}
     const cupboard = (
         <div className="xm-cup">
-            {cupPieces.map(([key, src, r, clip]) => (
-                <div key={key} className="xm-cuppc" style={{...rectStyle(r), WebkitMaskImage: clip, maskImage: clip}}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src.day} alt="" draggable={false}/>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className="xm-nt" src={src.night} alt="" draggable={false}/>
-                </div>
-            ))}
-            <div className="xm-lit xm-shade" style={cupMask}><i/></div>
-            <div className="xm-lit xm-sunl" style={cupMask}><i/></div>
-            <div className="xm-lit xm-moonl" style={cupMask}><i/></div>
-            <div className="xm-tint xm-warm" style={cupMask}/>
-            <div className="xm-tint xm-grey" style={cupMask}/>
+            <div className="xm-cuppc" style={cupBox}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {cupPic && <img src={cupPic.day} alt="" draggable={false}/>}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {cupPic && <img className="xm-nt" src={cupPic.night} alt="" draggable={false}/>}
+            </div>
+            <div className="xm-lit xm-shade" style={cupLit}><i/></div>
+            <div className="xm-lit xm-sunl" style={cupLit}><i/></div>
+            <div className="xm-lit xm-moonl" style={cupLit}><i/></div>
+            <div className="xm-tint xm-warm" style={cupLit}/>
+            <div className="xm-tint xm-grey" style={cupLit}/>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="xm-lights" src={XM_CUP.lights} alt="" draggable={false} style={rectStyle(cup.top)}/>
+            <img className="xm-lights" src={cupPic?.lights} alt="" draggable={false} style={cupBox}/>
         </div>
     )
     const plate = (cls: string) => (
