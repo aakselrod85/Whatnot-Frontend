@@ -75,6 +75,11 @@
   background:radial-gradient(circle,rgb(var(--gc,255 240 200)/.95) 0,rgb(var(--gc,255 240 200)/.42) 20%,rgb(var(--gc,255 240 200)/.12) 46%,rgb(var(--gc,255 240 200)/0) 68%)}
 .xm-mlight{width:100%;height:100%;mix-blend-mode:multiply;-webkit-mask:url(/images/rips_scene/christmas/mountain-mask.webp) 0 0/100% 100% no-repeat;mask:url(/images/rips_scene/christmas/mountain-mask.webp) 0 0/100% 100% no-repeat}
 .xm-plate{width:100%;height:100%}
+/* the price cupboard: an art-sized layer; pieces and the light copies inside are placed in art px */
+.xm-cup{width:100%;height:100%}
+.xm-cup>*{position:absolute;pointer-events:none;left:0;top:0}
+.xm-cuppc img{position:absolute;inset:0;width:100%;height:100%}
+.xm-cuppc img.xm-nt{opacity:var(--n)}
 .xm-plate img{position:absolute;inset:0;width:100%;height:100%}
 .xm-plate img.xm-nt{opacity:var(--n)}
 .xm-haze{width:100%;height:100%;-webkit-mask:url(/images/rips_scene/christmas/mountain-mask.webp) 0 0/100% 100% no-repeat;mask:url(/images/rips_scene/christmas/mountain-mask.webp) 0 0/100% 100% no-repeat}

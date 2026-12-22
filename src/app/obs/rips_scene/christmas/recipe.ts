@@ -49,6 +49,14 @@ export type ChristmasRecipe = {
     sparks: boolean
     smoke: boolean
     lights: boolean // Christmas lights on the tree, garlands and posts, lit together with the fires
+    // The price cupboard (a separate stack over the scenery, see XM_CUP): off, or 1-4 rows of plaques.
+    // It stands where it was painted; size and nudge move it from there, its feet staying put when
+    // only the size changes. Nudges are in scenery px (1080 = the scenery's full width).
+    cupboard: boolean
+    cupRows: number // 1..4
+    cupScale: number // 0.5..1.5
+    cupX: number // -400..400, + is right
+    cupY: number // -250..100, + is down
 }
 
 export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
@@ -68,6 +76,11 @@ export const DEFAULT_CHRISTMAS: ChristmasRecipe = {
     sparks: true,
     smoke: true,
     lights: true,
+    cupboard: true,
+    cupRows: 3,
+    cupScale: 1,
+    cupX: 0,
+    cupY: 0,
 }
 
 const clampNum = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -99,5 +112,10 @@ export function mergeChristmas(raw: unknown): ChristmasRecipe {
         sparks: bool('sparks'),
         smoke: bool('smoke'),
         lights: bool('lights'),
+        cupboard: bool('cupboard'),
+        cupRows: Math.round(num('cupRows', 1, 4)),
+        cupScale: num('cupScale', 0.5, 1.5),
+        cupX: num('cupX', -400, 400),
+        cupY: num('cupY', -250, 100),
     }
 }

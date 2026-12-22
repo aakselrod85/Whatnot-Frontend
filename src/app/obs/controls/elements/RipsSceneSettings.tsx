@@ -106,6 +106,39 @@ export default function RipsSceneSettings({elementKey, element, onPatchElement}:
                             onChange={(e) => setXm({artScale: Number(e.target.value)})}/>
                         <span className="small">{Math.round(xm.artScale * 100)}% — smaller leaves more sky on top (under Whatnot&apos;s header)</span>
                     </div>
+                    <div className="border rounded p-2 mb-2">
+                        <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <div className="form-check mb-0">
+                                <input id={id('cup')} type="checkbox" className="form-check-input" checked={xm.cupboard} onChange={(e) => setXm({cupboard: e.target.checked})}/>
+                                <label className="form-check-label small" htmlFor={id('cup')}>Price cupboard</label>
+                            </div>
+                            <label className="small mb-0 ms-2" htmlFor={id('cuprows')}>Rows</label>
+                            <select id={id('cuprows')} className="form-select form-select-sm w-auto" value={xm.cupRows} disabled={!xm.cupboard}
+                                onChange={(e) => setXm({cupRows: Number(e.target.value)})}>
+                                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                            <button type="button" className="btn btn-sm btn-outline-secondary ms-auto" disabled={!xm.cupboard}
+                                onClick={() => setXm({cupScale: DEFAULT_CHRISTMAS.cupScale, cupX: DEFAULT_CHRISTMAS.cupX, cupY: DEFAULT_CHRISTMAS.cupY})}>
+                                Back to its spot
+                            </button>
+                        </div>
+                        {([
+                            ['cupScale', 'Size', 0.5, 1.5, 0.01, (v: number) => `${Math.round(v * 100)}%`],
+                            ['cupX', 'Left / right', -400, 400, 1, (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} px`],
+                            ['cupY', 'Up / down', -250, 100, 1, (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} px`],
+                        ] as const).map(([key, label, min, max, step, fmt]) => (
+                            <div key={key} className="d-flex align-items-center gap-2">
+                                <label className="small mb-0" style={{width: 80}} htmlFor={id(key)}>{label}</label>
+                                <input id={id(key)} type="range" className="form-range" style={{width: 180}} min={min} max={max} step={step}
+                                    value={xm[key]} disabled={!xm.cupboard} onChange={(e) => setXm({[key]: Number(e.target.value)})}/>
+                                <span className="small" style={{width: 60}}>{fmt(xm[key])}</span>
+                            </div>
+                        ))}
+                        <div className="small text-muted">
+                            Stands where it was painted; more rows grow it upward and size keeps its feet in place.
+                            Px are scenery px (1080 = full scenery width). Re-align anything laid over the plaques after a change.
+                        </div>
+                    </div>
                     <div className="form-check mb-1">
                         <input id={id('calm')} type="checkbox" className="form-check-input" checked={xm.calm} onChange={(e) => setXm({calm: e.target.checked})}/>
                         <label className="form-check-label small" htmlFor={id('calm')}>

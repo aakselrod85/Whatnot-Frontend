@@ -14,7 +14,8 @@ the width, centred and sitting on the box's bottom edge; everything above it is 
 drifting clouds, so the top of the stream (under Whatnot's header) is sky, not scenery. A taller box just
 adds more sky. The thin side margins at 90% are mirrored copies of the plate's edges, lit like the art;
 tall phones (aspect-fill) crop about 95 stream px off each side, so they are rarely seen. Anything laid
-over the art (the `priceSign` on the cabinet) must be re-aligned after changing the scenery size.
+over the art (prices on the cupboard's plaques) must be re-aligned after changing the scenery size or the
+cupboard.
 
 | Option | What it does |
 |---|---|
@@ -24,10 +25,11 @@ over the art (the `priceSign` on the cabinet) must be re-aligned after changing 
 | Calm mode | No snow or sparks, still banners, half-speed clouds — for a struggling encoder |
 | Scenery size | 75-100% of the width (default 90%). Smaller = more sky on top, and crisper art (source is 1024 px wide) |
 | Toggles | Snow, clouds, northern lights, banner sway, sparks, smoke, Christmas lights |
+| Price cupboard | On/off, 1-4 rows of plaques, size 50-150%, left/right and up/down nudge. Default: 3 rows, exactly where it was painted. More rows grow it upward; size keeps its feet in place. **Back to its spot** resets size and nudge |
 
 Fires, lantern glows and the Christmas lights come on together at dusk and go out after sunrise.
 
-Preview without a stream: `/obs/setup/rips_christmas` (URL parameters are listed at the top of that
+Preview without a stream: `/obs/setup/rips_christmas` (cupboard: `?rows=1..4` (`0` = off), `?cs=` size, `?cx=`/`?cy=` nudge; URL parameters are listed at the top of that
 page's source; `?bare=1` gives the bare scene for a capture or an OBS test source; the board with the Christmas tiles
 and frescoes is shown under the scene, `?sold=12` pre-sells cells; `?px=1` is pixel-exact, one stream px per
 screen px — on a retina screen the normal view doubles every pixel and looks softer than the stream).
@@ -44,9 +46,17 @@ browser source lands on the same moment and weather.
 
 ## Art
 
-- `plate-day.webp` / `plate-night.webp` — the scene with the sky cut out, 1080 x 498. The price text
-  painted on the cabinet has been blanked: live prices are meant to come from the `priceSign` element
-  placed over it.
+- `plate-day.webp` / `plate-night.webp` — the scene with the sky cut out, 1080 x 498, **without the
+  price cupboard**: the background behind it is quilted from the same rows beside it.
+- `cup-top-*`, `cup-row-*`, `cup-base-*` (day and night), `cup-lights.webp` — the price cupboard as a
+  stack (`XM_CUP`, `cupLayout` in `assets.ts`): the top (crest, garland, first row's pillar capitals), a
+  row of blank plaques repeated 1-4 times, and the base (last row's pillar feet, counter, doors). It is
+  drawn after the front clouds with its own copies of the plate's light layers, so it is lit like the
+  art wherever it stands; the garland's bulbs come on with the other Christmas lights. Live prices are
+  meant to come from an element placed over the plaques.
+- Plates, cupboard pieces, `lights.webp`, `bg-mask.webp`, `mountain-mask.webp` and `scene-alpha.png` are
+  built by `node scripts/rips-tiles/christmas-cupboard/build.cjs` from the original art with the
+  cupboard painted in (`scripts/rips-tiles/christmas-cupboard/source/`). Lossless WebP.
 - `cloud-*.webp`, `cloud-bank.webp` — cut from the channel's own cloud paintings by
   `scripts/build_christmas_clouds.py`.
 - `lights.webp` — the bulbs; a transparent overlay faded in with the fires.

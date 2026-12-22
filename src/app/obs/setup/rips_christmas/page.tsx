@@ -16,6 +16,7 @@
 //   ?weather=snow  auto | clear | cloudy | snow        ?calm=1   calm mode
 //   ?sold=12       cells already sold on the board under the scene (Christmas tiers + fresco back)
 //   ?board=0       hide the board (with ?bare=1 the board is shown only if ?board=1)
+//   ?rows=4        price cupboard rows (1..4, 0 = no cupboard)   ?cs=1.1 cupboard size   ?cx=20&cy=-10 nudge (scenery px)
 //   ?phone=1       phone view: the whole 1080x1920 stream canvas on an iPhone-size screen, filled the way
 //                  the app fills it (by height, sides cropped)
 // No auth/login handling here on purpose — this page never calls the backend.
@@ -76,6 +77,15 @@ export default function RipsChristmasSetupPage() {
             ...r,
             weather: (XM_WEATHERS as readonly string[]).includes(wz ?? '') ? (wz as ChristmasRecipe['weather']) : r.weather,
             calm: p.get('calm') === '1',
+        }))
+        const rows = num('rows'), cs = num('cs'), cx = num('cx'), cy = num('cy')
+        setRecipe((r) => ({
+            ...r,
+            cupboard: rows === null ? r.cupboard : rows > 0,
+            cupRows: rows ? Math.max(1, Math.min(4, Math.round(rows))) : r.cupRows,
+            cupScale: cs === null ? r.cupScale : Math.max(0.5, Math.min(1.5, cs)),
+            cupX: cx === null ? r.cupX : Math.max(-400, Math.min(400, cx)),
+            cupY: cy === null ? r.cupY : Math.max(-250, Math.min(100, cy)),
         }))
         const onResize = () => setFit(Math.min(1, (window.innerWidth - 32) / 1080) / (exactRef.current ? (window.devicePixelRatio || 1) : 1))
         onResize()
@@ -175,6 +185,17 @@ function Preview({phone, setPhone, exact, setExact, bare, boardOn, initialSold, 
                 <label>
                     Scenery size {Math.round(recipe.artScale * 100)}%{' '}
                     <input type="range" min={0.75} max={1} step={0.01} value={recipe.artScale} style={{width: 140, verticalAlign: 'middle'}} onChange={(e) => set({artScale: Number(e.target.value)})}/>
+                </label>
+                <label>
+                    Cupboard{' '}
+                    <select value={recipe.cupboard ? recipe.cupRows : 0} onChange={(e) => { const v = Number(e.target.value); set(v ? {cupboard: true, cupRows: v} : {cupboard: false}) }}>
+                        <option value={0}>off</option>
+                        {[1, 2, 3, 4].map((v) => <option key={v} value={v}>{v} row{v > 1 ? 's' : ''}</option>)}
+                    </select>{' '}
+                    size {Math.round(recipe.cupScale * 100)}%{' '}
+                    <input type="range" min={0.5} max={1.5} step={0.01} value={recipe.cupScale} style={{width: 100, verticalAlign: 'middle'}} onChange={(e) => set({cupScale: Number(e.target.value)})}/>
+                    {' '}x <input type="range" min={-400} max={400} value={recipe.cupX} style={{width: 90, verticalAlign: 'middle'}} onChange={(e) => set({cupX: Number(e.target.value)})}/>
+                    {' '}y <input type="range" min={-250} max={100} value={recipe.cupY} style={{width: 70, verticalAlign: 'middle'}} onChange={(e) => set({cupY: Number(e.target.value)})}/>
                 </label>
                 <label title="The whole stream canvas on a phone screen, as a viewer sees it.">
                     <input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)}/> Phone view

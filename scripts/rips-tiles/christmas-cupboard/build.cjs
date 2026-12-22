@@ -1,0 +1,153 @@
+// Takes the price cupboard out of the Christmas scene art and cuts it into stackable pieces.
+// Run from the repo root: node scripts/rips-tiles/christmas-cupboard/build.cjs
+//
+// Reads the ORIGINAL art (with the cupboard) from ./source and writes to public/images/rips_scene/christmas:
+//   plate-day / plate-night  the scene with the cupboard erased (quilted from the same rows beside it)
+//   lights                   the Christmas lights minus the cupboard garland's bulbs
+//   bg-mask / mountain-mask  the hole filled the same way as the plate; scene-alpha rebuilt from the plate
+//   cup-top-*   crest, garland and the FIRST row's pillars (capitals), plaque area cut out
+//   cup-row-*   one row of plaques (the middle row of the original), repeated 1-4 times
+//   cup-base-*  the LAST row's pillars (feet), the counter and the doors, plaque area cut out
+//   cup-lights  the garland's bulbs, positioned like cup-top
+// All pieces share one width and left edge (CUP.x), and art px = image px. Geometry: ./README in
+// src/app/obs/rips_scene/christmas (CUP in assets.ts must match the numbers below).
+const sharp = require(process.cwd() + '/node_modules/sharp')
+const path = require('path')
+const SRC = path.join(__dirname, 'source')
+const OUT = path.join(process.cwd(), 'public/images/rips_scene/christmas')
+const W = 1080, H = 498
+
+// cupboard geometry, art px (measured: plaque rows repeat every 38 px; dark seams at y 271/309/347)
+const X0 = 400, X1 = 684, CW = X1 - X0 // piece columns
+const TOP = 148 // top piece starts here (crest top is 156)
+const ROW0 = 234, PITCH = 38 // first row slot; slots are [234,272) [272,310) [310,348)
+const BOTTOM = 476 // base piece ends here (cupboard foot is 471)
+const IN0 = 446, IN1 = 648 // plaque area between the pillars: cut out of the top and base slots
+const GARLAND = 244 // inside the plaque area the top piece keeps only what is above this (garland tips)
+
+const raw = async (f) => {
+    const {data} = await sharp(path.join(SRC, f)).resize(W, H, {fit: 'fill'}).ensureAlpha().raw().toBuffer({resolveWithObject: true})
+    return data
+}
+// lossless, like the original art: the stream must stay sharp
+const save = (buf, w, h, name) =>
+    sharp(buf, {raw: {width: w, height: h, channels: 4}}).webp({lossless: true, effort: 6}).toFile(path.join(OUT, name))
+
+;(async () => {
+    const mask = await raw('cabinet-mask.webp')
+    const m = new Float32Array(W * H)
+    for (let i = 0; i < W * H; i++) m[i] = (mask[i * 4] / 255) * (mask[i * 4 + 3] / 255)
+    // cutting matte: the cupboard grown a little with a soft edge (the garland and outline sit just outside the mask)
+    const grow = (r, k) => {
+        const g = new Float32Array(W * H)
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            let v = 0
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                const yy = y + dy, xx = x + dx
+                if (yy < 0 || yy >= H || xx < 0 || xx >= W) continue
+                v = Math.max(v, m[yy * W + xx] * (1 - Math.hypot(dx, dy) / k))
+            }
+            g[y * W + x] = Math.min(1, v * 1.4)
+        }
+        return g
+    }
+    const cut = grow(2, 3) // for the pieces: tight, so no day-paint fringe shows at night
+    const hole = grow(6, 8) // for erasing: a little wider, so no outline is left behind
+
+    // ---- erase the cupboard from an RGBA image (plates, masks). The background behind it is horizontal
+    // bands (mountain, forest, shore, lake, snow), so the hole is quilted from random blocks taken from
+    // the SAME rows beside the cupboard, randomly flipped and blended softly where they overlap. Source
+    // ranges miss the little houses, the village, the banner, the campfire steam, the logs and the
+    // mailbox. The mountain (only the crest reaches it) is cloned from the slopes beside it. Seeded:
+    // every run, and the plates and masks, get the same blocks.
+    const HX0 = 396, HX1 = 692, MTN = 205 // hole columns; mountain above MTN
+    const SOURCES = (y) => // allowed source column ranges [x0, x1) for row y
+        y < 258 ? [[356, 400]] // forest, between the little houses and the cupboard
+        : y < 282 ? [[300, 400], [692, 780]] // shore
+        : y < 352 ? [[348, 400], [692, 714]] // lake, clear of the steam and the mailbox
+        : y < 404 ? [[346, 398], [692, 714]] // lake edge and snow mounds, above the logs
+        : [[692, 748]] // front snow: under the mailbox, left of its pole (the left side has the logs and fire rocks)
+    // front snow blocks may come from a few rows higher or lower, so footprints don't line up in rows
+    const JIT = (y) => (y >= 404 ? 10 : 0)
+    const FRONT_Y0 = 422, FRONT_Y1 = 478 // rows of that patch: below the mailbox's red base
+    const BS = 24, ST = 16 // block size and step (8 px overlap)
+    let seed = 7
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296)
+    const blocks = []
+    for (let by = MTN - 8; by < H; by += ST) for (let bx = HX0 - 8; bx < HX1; bx += ST) {
+        const ranges = SOURCES(Math.min(H - 1, by + BS / 2)).filter(([x0, x1]) => x1 - x0 >= BS)
+        const [x0, x1] = ranges[Math.floor(rnd() * ranges.length)]
+        const j = JIT(by + BS / 2), dy = j ? Math.round((rnd() * 2 - 1) * j) : 0
+        blocks.push({bx, by, sx: x0 + Math.floor(rnd() * (x1 - x0 - BS + 1)), sy: j ? Math.max(FRONT_Y0, Math.min(FRONT_Y1 - BS, by + dy)) : by, flip: rnd() < 0.5})
+    }
+    const tent = (t) => Math.min(1, (t + 0.5) / 8, (BS - t - 0.5) / 8)
+    const erase = (img) => {
+        const acc = new Float32Array(W * H * 4), wsum = new Float32Array(W * H)
+        for (const {bx, by, sx, sy, flip} of blocks) for (let dy = 0; dy < BS; dy++) for (let dx = 0; dx < BS; dx++) {
+            const x = bx + dx, y = by + dy
+            if (y < 0 || y >= H || x < 0 || x >= W) continue
+            const yy = Math.max(0, Math.min(H - 1, sy + dy))
+            const w = tent(dx) * tent(dy), j = (yy * W + sx + (flip ? BS - 1 - dx : dx)) * 4
+            for (let c = 0; c < 4; c++) acc[(y * W + x) * 4 + c] += img[j + c] * w
+            wsum[y * W + x] += w
+        }
+        const out = Buffer.from(img)
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const a = hole[y * W + x]
+            if (a <= 0) continue
+            const i = (y * W + x) * 4, src = [0, 0, 0, 0]
+            // mountain: the same row from the slopes beside it; fades into the quilt over 10 rows
+            const k = Math.min(1, Math.max(0, (y - (MTN - 2)) / 10))
+            const j = (y * W + (x < 542 ? x - 140 : x + 140)) * 4
+            for (let c = 0; c < 4; c++) {
+                const q = wsum[y * W + x] > 0 ? acc[i + c] / wsum[y * W + x] : img[j + c]
+                src[c] = img[j + c] * (1 - k) + q * k
+            }
+            for (let c = 0; c < 4; c++) out[i + c] = Math.round(img[i + c] * (1 - a) + src[c] * a)
+        }
+        return out
+    }
+
+    // ---- a piece: rows [y0,y1) of the art, cut by the matte, plaque area removed below `inFrom`
+    const piece = (img, y0, y1, inFrom, inTo) => {
+        const h = y1 - y0, out = Buffer.alloc(CW * h * 4)
+        for (let y = y0; y < y1; y++) for (let x = X0; x < X1; x++) {
+            const i = (y * W + x) * 4, o = ((y - y0) * CW + (x - X0)) * 4
+            let a = cut[y * W + x]
+            if (x >= IN0 && x < IN1 && y >= inFrom && y < inTo) a = 0
+            for (let c = 0; c < 3; c++) out[o + c] = img[i + c]
+            out[o + 3] = Math.round(img[i + 3] * a)
+        }
+        return {buf: out, h}
+    }
+
+    for (const paint of ['day', 'night']) {
+        const img = await raw(`plate-${paint}.webp`)
+        const top = piece(img, TOP, ROW0 + PITCH, GARLAND, ROW0 + PITCH)
+        const row = piece(img, ROW0 + PITCH, ROW0 + 2 * PITCH, 0, 0)
+        const base = piece(img, ROW0 + 2 * PITCH, BOTTOM, 0, ROW0 + 3 * PITCH)
+        await save(top.buf, CW, top.h, `cup-top-${paint}.webp`)
+        await save(row.buf, CW, row.h, `cup-row-${paint}.webp`)
+        await save(base.buf, CW, base.h, `cup-base-${paint}.webp`)
+        const clean = erase(img)
+        await save(clean, W, H, `plate-${paint}.webp`)
+        if (paint === 'day') {
+            // "is the sun behind the scene?" matte, same size as before
+            const meta = await sharp(path.join(SRC, 'scene-alpha.png')).metadata()
+            await sharp(clean, {raw: {width: W, height: H, channels: 4}}).resize(meta.width, meta.height).png().toFile(path.join(OUT, 'scene-alpha.png'))
+        }
+    }
+
+    // ---- the garland's bulbs move with the cupboard: cut them out of lights.webp into cup-lights
+    const lights = await raw('lights.webp')
+    const LY0 = TOP, LY1 = ROW0 + PITCH, L = Buffer.alloc(CW * (LY1 - LY0) * 4), rest = Buffer.from(lights)
+    for (let y = LY0; y < LY1; y++) for (let x = X0; x < X1; x++) {
+        const i = (y * W + x) * 4, o = ((y - LY0) * CW + (x - X0)) * 4
+        for (let c = 0; c < 4; c++) { L[o + c] = lights[i + c]; rest[i + c] = 0 }
+    }
+    await save(L, CW, LY1 - LY0, 'cup-lights.webp')
+    await save(rest, W, H, 'lights.webp')
+
+    for (const f of ['bg-mask.webp', 'mountain-mask.webp']) await save(erase(await raw(f)), W, H, f)
+    console.log('cupboard pieces: width', CW, 'top', ROW0 + PITCH - TOP, 'row', PITCH, 'base', BOTTOM - ROW0 - 2 * PITCH)
+})()
