@@ -189,7 +189,7 @@ export default function FaceCamSettings({ channelId, elementKey, element, config
 
             <div className="d-flex flex-wrap gap-3">
                 {numField('Interval (sec, 0 = off)', 'intervalSec', '0')}
-                {numField('Show duration (sec)', 'showSec', '10')}
+                {numField('Show duration (sec, 0 = switch)', 'showSec', '10')}
                 {numField('Border width (px)', 'borderWidth', '6')}
                 {numField('Radius (px)', 'radius', '0')}
             </div>

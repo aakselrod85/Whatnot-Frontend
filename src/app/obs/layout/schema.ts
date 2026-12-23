@@ -599,7 +599,7 @@ export type Element = (
           source?: string // OBS scene item name of the camera; empty = no OBS toggling
           swapWith?: string // element key of a resultsThin element; absent = no swap
           intervalSec?: number // camera time between automatic swaps; 0/absent = off
-          showSec?: number // how long results stay up; default 10
+          showSec?: number // how long results stay up; default 10; 0 = switch (stays until swapped back, interval off)
           borderWidth?: number // px, default 6
           borderColor?: string // default '#d4af37'
           radius?: number // px, default 0

@@ -37,6 +37,9 @@ export function FaceCamElement({ elementKey, element }: ElementProps) {
     // Without a valid target the camera is simply always up.
     const results = canSwap && showingResults
     const intervalSec = cam?.intervalSec ?? 0
+    // 0 = switch mode: a swap latches until the next swap, and the interval timer is off (it
+    // would otherwise leave the results up for good). Unset = the default duration.
+    const latch = cam?.showSec === 0
     const showSec = cam?.showSec && cam.showSec > 0 ? cam.showSec : DEFAULT_SHOW_SEC
     const source = cam?.source?.trim() ?? ''
 
@@ -46,7 +49,7 @@ export function FaceCamElement({ elementKey, element }: ElementProps) {
 
     // Timers. Re-run on every state flip, which is what restarts them after a manual swap.
     useEffect(() => {
-        if (!canSwap) return
+        if (!canSwap || latch) return
         if (showingResults) {
             const t = setTimeout(() => setShowingResults(false), showSec * 1000)
             return () => clearTimeout(t)
@@ -55,7 +58,7 @@ export function FaceCamElement({ elementKey, element }: ElementProps) {
             const t = setTimeout(() => setShowingResults(true), intervalSec * 1000)
             return () => clearTimeout(t)
         }
-    }, [canSwap, showingResults, intervalSec, showSec])
+    }, [canSwap, latch, showingResults, intervalSec, showSec])
 
     // Suppression of the swap target while the camera is up; cleared on unmount / change. A LAYOUT
     // effect so the provider re-renders before paint: with a plain effect the results would show
