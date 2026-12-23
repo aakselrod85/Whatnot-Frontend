@@ -1,6 +1,6 @@
 'use client'
 
-import React, {useCallback, useEffect, useRef, useState} from 'react'
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {getEndpoints, post} from '@/app/lib/backend'
 import {WNBreak} from '@/app/entity/entities'
 import {useChannel} from '@/app/hooks/useChannel'
@@ -11,7 +11,7 @@ import {WebSocketUrlComponent} from '@/app/obs/manage/[id]/web_socket_url_compon
 import {ApplyResult, useControls} from '@/app/obs/controls/useControls'
 import {useStageHooks} from '@/app/obs/controls/useStageHooks'
 import type {BusPayload, OverlayState, Phase} from '@/app/obs/layout/schema'
-import {isEventActive} from '@/app/obs/layout/config'
+import {deckButtonsFor, isEventActive} from '@/app/obs/layout/config'
 import {useDeckBridge} from '@/app/obs/controls/useDeckBridge'
 import {useKeepAwake} from '@/app/obs/controls/useKeepAwake'
 import {SCENE_EVENTS, isLatchingEvent} from '@/app/obs/layout/sceneEvents'
@@ -319,6 +319,10 @@ export default function Page({params}: { params: { id: string } }) {
     // Stream Deck bridge (elgato-plugin-plan.md §E3.3): deck keys call the very same handlers as
     // the on-screen controls, so a key press and a click are one code path.
     const [lastDeckCommandAt, setLastDeckCommandAt] = useState<Date | null>(null)
+    const deckButtons = useMemo(
+        () => deckButtonsFor(controls.config, controls.state),
+        [controls.config, controls.state]
+    )
     useDeckBridge(
         obs,
         {
@@ -328,6 +332,7 @@ export default function Page({params}: { params: { id: string } }) {
             transitioning: transitionPending !== null,
             isConnected,
             active: controls.state.active,
+            buttons: deckButtons,
         },
         {setPhase, skipTransition, fireSceneEvent},
         () => setLastDeckCommandAt(new Date()),

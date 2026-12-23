@@ -16,7 +16,7 @@ const FALLBACK_SRC = '/images/rips_board/FlippedArt/FlipArt1.png'
 export type FlipArtSet = 'olympus' | 'christmas'
 const FALLBACK: Record<FlipArtSet, string> = {
     olympus: FALLBACK_SRC,
-    christmas: '/images/rips_board/FlippedArtChristmas/XmasFresco01.png',
+    christmas: '/images/rips_board/FlippedArtChristmas/FlipArt1.png',
 }
 const picked: Partial<Record<FlipArtSet, Promise<FlipArtImage | null>>> = {}
 

@@ -38,6 +38,7 @@ import RipsSceneSettings from './RipsSceneSettings'
 import TickerSettings from './TickerSettings'
 import CameraShelfSettings from './CameraShelfSettings'
 import ObsToggleSettings from './ObsToggleSettings'
+import FaceCamSettings from './FaceCamSettings'
 import PoolShowHitsSettings from './PoolShowHitsSettings'
 import HitSequenceSettings from './HitSequenceSettings'
 import DimmerSettings from './DimmerSettings'
@@ -198,6 +199,9 @@ const SETTINGS_PANELS = {
     ),
     obsToggle: ({elementKey, element, onPatchElement, obs, isConnected}) => (
         <ObsToggleSettings elementKey={elementKey} element={element} onPatchElement={onPatchElement} obs={obs} isConnected={isConnected}/>
+    ),
+    faceCam: ({channelId, elementKey, element, config, onPatchElement, onFireCue, obs, isConnected}) => (
+        <FaceCamSettings channelId={channelId} elementKey={elementKey} element={element} config={config} onPatchElement={onPatchElement} onFireCue={onFireCue} obs={obs} isConnected={isConnected}/>
     ),
     hitSequence: ({channelId, elementKey, element, config, onPatchElement, onEmitCue, obs, isConnected}) => (
         <HitSequenceSettings channelId={channelId} elementKey={elementKey} element={element} config={config} onPatchElement={onPatchElement} onEmitCue={onEmitCue} obs={obs} isConnected={isConnected}/>

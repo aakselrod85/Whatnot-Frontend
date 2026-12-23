@@ -14,7 +14,7 @@ import type {Phase, Stage} from '@/app/obs/layout/schema'
 import {SCENE_EVENTS, isSceneEventName} from '@/app/obs/layout/sceneEvents'
 import type {SceneEventName} from '@/app/obs/layout/sceneEvents'
 import {isDeckMessage, MOB, newSrc, PROTOCOL_VERSION, vocabRev} from '@/app/obs/controls/deckProtocol'
-import type {DeckCommand, DeckVocab, HeadState, VocabItem} from '@/app/obs/controls/deckProtocol'
+import type {ButtonItem, DeckCommand, DeckVocab, HeadState, VocabItem} from '@/app/obs/controls/deckProtocol'
 
 // A FALLBACK, not the primary liveness signal. Chrome clamps timers in a hidden tab to ~once a
 // minute, and this page is normally hidden, so this beat cannot be relied on to prove the page is
@@ -41,6 +41,9 @@ export type DeckBridgeStatus = {
     isConnected: boolean
     /** Latching scene events that are currently on. Reference-stable between applies. */
     active?: Partial<Record<SceneEventName, boolean>>
+    /** Stage buttons on the current stage (deckButtonsFor), already sorted. Memoise at the call
+     * site; changes are detected by content anyway. */
+    buttons: {id: string; label: string; sceneEvent: SceneEventName}[]
 }
 
 // `latching` is spread in only when true: an explicit `false` on every momentary event would
@@ -81,6 +84,9 @@ export function useDeckBridge(
     const vocabRevRef = useRef(vocabRevValue)
     vocabRevRef.current = vocabRevValue
 
+    // Content key, so a new array with the same buttons does not re-send.
+    const buttonsKey = JSON.stringify(status.buttons.map(({id, label}) => [id, label]))
+
     const seenIds = useRef<string[]>([])
 
     const broadcast = useCallback((payload: HeadState | DeckVocab) => {
@@ -118,6 +124,7 @@ export function useDeckBridge(
             transitioning: s.transitioning,
             obsConnected: s.isConnected,
             active: s.active,
+            buttons: s.buttons.map(({id, label}): ButtonItem => ({id, label})),
         })
     }, [broadcast, src])
 
@@ -180,6 +187,13 @@ export function useDeckBridge(
                     break
                 }
 
+                case 'button': {
+                    const btn = s.buttons.find((b) => b.id === cmd.name)
+                    if (!btn) return                                // unknown/stale button id
+                    await h.fireSceneEvent(btn.sceneEvent)
+                    break
+                }
+
                 default:
                     return                                          // unknown command: ignore
             }
@@ -195,7 +209,7 @@ export function useDeckBridge(
         // `active` is part of OverlayState, so its reference only changes when an apply happens —
     // safe as a dependency. seq bumps on every apply too, so this is belt-and-braces against a
     // future path that mutates the latch without advancing seq.
-}, [sendState, status.seq, status.phase, status.transitioning, status.isConnected, status.active])
+}, [sendState, status.seq, status.phase, status.transitioning, status.isConnected, status.active, buttonsKey])
 
     // On connect, AND whenever the vocab itself changes (an operator adding/removing/reordering a
     // stage while the deck is connected) — `vocabRevValue` only moves when `stageVocab` or

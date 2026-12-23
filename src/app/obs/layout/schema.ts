@@ -48,6 +48,7 @@ export type ElementKind =
     | 'ticker'
     | 'cameraShelf'
     | 'obsToggle'
+    | 'faceCam'
     | 'poolShowHits'
     | 'hitSequence'
     | 'dimmer'
@@ -586,6 +587,23 @@ export type Element = (
     // /obs/controls. Renders nothing on the layout; boxless. Not in MIRRORABLE_KINDS.
     | {
           kind: 'poolShowHits'
+          placements: Partial<Record<PlacementKey, Box>>
+          z?: number
+          reactions?: Reactions
+      }
+    // Host face webcam window (faceCam): an OBS source UNDER the browser source shows through this
+    // element's transparent box; optionally swapped in place for a `resultsThin` element. The
+    // timer and OBS toggling run on the layout page. Not in MIRRORABLE_KINDS.
+    | {
+          kind: 'faceCam'
+          source?: string // OBS scene item name of the camera; empty = no OBS toggling
+          swapWith?: string // element key of a resultsThin element; absent = no swap
+          intervalSec?: number // camera time between automatic swaps; 0/absent = off
+          showSec?: number // how long results stay up; default 10
+          borderWidth?: number // px, default 6
+          borderColor?: string // default '#d4af37'
+          radius?: number // px, default 0
+          bgUrl?: string // backdrop image behind the chroma-keyed camera; absent = sample art
           placements: Partial<Record<PlacementKey, Box>>
           z?: number
           reactions?: Reactions

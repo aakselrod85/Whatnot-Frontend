@@ -5,7 +5,8 @@
 // Chromium on the OBS machine, so it can dial obs-websocket exactly like the controls page does —
 // which lets a sale-driven sequence run on ONE page with ONE clock and no return path.
 //
-// Only dialled when the config holds a `hitSequence` element (`enabled`); every other layout
+// Only dialled when the config holds a `hitSequence` element, or a `faceCam` element with a
+// non-empty `source` (`enabled`); every other layout
 // behaves exactly as before. The reconnect loop is COPIED in shape from controls/useControls.ts
 // (fixed RETRY_MS, one attempt in flight, one timer pending, `connect()` resolves on failure so
 // success is read from `isConnected()`), minus its "stop retrying" switch: a browser source has
@@ -24,6 +25,8 @@ export type LayoutObsStatus = 'off' | 'connecting' | 'connected' | 'reconnecting
 
 export type LayoutObs = {
     isConnected(): boolean
+    /** Name of the scene currently on program (faceCam resolves its source against it). */
+    programScene(): Promise<string>
     status(): LayoutObsStatus
     attempts(): number
     lastError(): string | null
@@ -166,6 +169,7 @@ export function LayoutObsProvider({ url, enabled, children }: { url: string; ena
         const down = () => Promise.reject(new Error('obs disconnected'))
         return {
             isConnected: () => obs.isConnected(),
+            programScene: () => (obs.isConnected() ? obs.getCurrentProgramSceneName() : down()),
             status: () => statusRef.current,
             attempts: () => attemptsRef.current,
             lastError: () => lastErrorRef.current,

@@ -4,7 +4,7 @@
 // `RegistryEntry.reactsTo` in registry.ts, `effectiveReactions()` in config.ts, and the
 // `useSceneEvent()` hook in sceneEventBus.tsx. This list is expected to grow over time.
 
-export type SceneEventName = 'stash_or_pass'
+export type SceneEventName = 'stash_or_pass' | 'face_cam_swap'
 
 export type SceneEventDef = {
     name: SceneEventName
@@ -23,6 +23,7 @@ export type SceneEventDef = {
 // way back to an empty default.
 export const SCENE_EVENTS: SceneEventDef[] = [
     { name: 'stash_or_pass', label: 'Stash or Pass', latching: true },
+    { name: 'face_cam_swap', label: 'Face cam swap' },
 ]
 
 export function isLatchingEvent(name: SceneEventName): boolean {

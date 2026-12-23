@@ -24,7 +24,13 @@ export const PROTOCOL_VERSION = 1
  * page can be perfectly alive and still look dead to the deck for 54s of every 60. An inbound
  * websocket message is not throttled, so answering works when beating does not.
  */
-export type DeckCmd = 'next_stage' | 'prev_stage' | 'scene_event' | 'describe' | 'ping'
+export type DeckCmd = 'next_stage' | 'prev_stage' | 'scene_event' | 'describe' | 'ping' | 'button'
+// for cmd 'button', DeckCommand.name = ButtonItem.id
+
+export type ButtonItem = {
+    id: string     // stable: `${elementKey}:${buttonName}`, e.g. "faceCam:swap"
+    label: string  // key title
+}
 
 export type DeckCommand = {
     mob: typeof MOB
@@ -57,6 +63,10 @@ export type HeadState = {
      * `transitioning` and `obsConnected` are unvalidated for the same reason. Read defensively.
      */
     active?: Record<string, boolean>
+    /** Buttons available on the current stage, sorted by label then id (localeCompare) by the
+     *  sender. ABSENT = a page older than this field (unknown), [] = none on this stage. Not
+     *  checked by isDeckMessage(), same policy as `active`. */
+    buttons?: ButtonItem[]
 }
 
 export type VocabItem = {

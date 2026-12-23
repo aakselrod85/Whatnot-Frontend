@@ -1,0 +1,11 @@
+/* `faceCam`. Classes prefixed `fcam-` only; sizes are px from config, never vw/vh/rem. The interior
+ * is the backdrop image (set inline): the chroma-keyed OBS camera sits over the browser source. */
+.fcam-frame {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    border-style: solid;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}

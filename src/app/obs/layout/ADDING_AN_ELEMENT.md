@@ -46,3 +46,6 @@ file contains — that rots; the code and its WHY-comments are the source for th
     sale, a spine change) uses `useLayoutObs()` (`layout/obsConnection.tsx`, hit-sequence-plan.md); it is
     `null` when the layout has no such element or the tab was opened with `?obs=0`, so always handle
     it. Stage-change reactions keep using `mount` hooks on the controls page (convention 9).
+11. **[convention]** an element may offer Stream Deck buttons via `deckButtons` in its registry entry
+    (`faceCam` is the example); the controls page collects them for the current stage with
+    `deckButtonsFor` and sends them to the plugin, which fills its Stage Button keys. Buttons are stateless.

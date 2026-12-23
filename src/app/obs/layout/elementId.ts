@@ -43,6 +43,8 @@ export function registryIdOf(element: Element): RegistryId {
             return 'ticker'
         case 'cameraShelf':
             return 'cameraShelf'
+        case 'faceCam':
+            return 'faceCam'
         case 'obsToggle':
             return 'obsToggle'
         case 'poolShowHits':

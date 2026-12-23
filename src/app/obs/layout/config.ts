@@ -998,6 +998,21 @@ function validatePoolShowHitsKind({ key, rawEl, stages }: KindValidatorCtx): { e
     return { errors: validatePlacements(key, rawEl.placements, regId, stages), regId }
 }
 
+// `faceCam` fields: types only; numbers finite and >= 0.
+function validateFaceCamKind({ key, rawEl, stages }: KindValidatorCtx): { errors: string[]; regId?: RegistryId } {
+    const regId: RegistryId = 'faceCam'
+    const errors = validatePlacements(key, rawEl.placements, regId, stages)
+    for (const f of ['source', 'swapWith', 'borderColor', 'bgUrl'] as const) {
+        if (rawEl[f] !== undefined && typeof rawEl[f] !== 'string') errors.push(`element "${key}": ${f} must be a string`)
+    }
+    for (const f of ['intervalSec', 'showSec', 'borderWidth', 'radius'] as const) {
+        if (rawEl[f] !== undefined && (!isFiniteNumber(rawEl[f]) || (rawEl[f] as number) < 0)) {
+            errors.push(`element "${key}": ${f} must be a finite number >= 0`)
+        }
+    }
+    return { errors, regId }
+}
+
 function validateObsToggleKind({ key, rawEl, stages }: KindValidatorCtx): { errors: string[]; regId?: RegistryId } {
     const regId: RegistryId = 'obsToggle'
     return {
@@ -1179,6 +1194,7 @@ const KIND_VALIDATORS = {
     ticker: validateTickerKind,
     cameraShelf: validateCameraShelfKind,
     obsToggle: validateObsToggleKind,
+    faceCam: validateFaceCamKind,
     poolShowHits: validatePoolShowHitsKind,
     hitSequence: validateHitSequenceKind,
     dimmer: validateDimmerKind,
@@ -1537,6 +1553,21 @@ export function isEffectivelyVisible(config: LayoutConfig, state: OverlayState, 
     const element = config.elements[key]
     const sourceKey = element?.mirrorOf ?? key
     return isVisible(state, sourceKey)
+}
+
+export type DeckButton = { id: string; label: string; sceneEvent: SceneEventName }
+
+// Stream Deck buttons offered on the current stage: every element that resolves a box on
+// `state.phase` and is effectively visible contributes its registry `deckButtons`. Sorted by
+// label then id so key order is stable.
+export function deckButtonsFor(config: LayoutConfig, state: OverlayState): DeckButton[] {
+    const out: DeckButton[] = []
+    for (const [key, element] of Object.entries(config.elements)) {
+        if (!resolveBox(element, state.phase) || !isEffectivelyVisible(config, state, key)) continue
+        const offered = REGISTRY[registryIdOf(element)]?.deckButtons?.(element, config) ?? []
+        for (const b of offered) out.push({ id: `${key}:${b.name}`, label: b.label, sceneEvent: b.sceneEvent })
+    }
+    return out.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
 }
 
 // Resolution rule for persistent elements (obs-layout-plan.md §1.7): a phase-specific placement

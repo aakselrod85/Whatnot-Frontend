@@ -41,12 +41,13 @@ import { TICKER_PRELOAD } from './elements/ticker/assets'
 import { CameraShelfElement } from './elements/camera-shelf/CameraShelfElement'
 import { SHELF_ASSETS, SHELF_PRELOAD } from './elements/camera-shelf/assets'
 import { ObsToggleElement } from './elements/obs-toggle/ObsToggleElement'
+import { FaceCamElement } from './elements/face-cam/FaceCamElement'
 import { PoolShowHitsElement } from './elements/pool-show-hits/PoolShowHitsElement'
 import { mountObsToggle } from './elements/obs-toggle/mount'
 import { HitSequenceElement } from './elements/hit-sequence/HitSequenceElement'
 import { DimmerElement } from './elements/dimmer/DimmerElement'
 import { TeamBreakdownElement, TEAM_BREAKDOWN_PRELOAD } from './elements/team-breakdown/TeamBreakdownElement'
-import type { AnimationId, BoardVariant, Box, Element, ElementKind, FrameVariant, Phase, TickerSlot, WidgetId } from './schema'
+import type { AnimationId, BoardVariant, Box, Element, ElementKind, FrameVariant, LayoutConfig, Phase, TickerSlot, WidgetId } from './schema'
 import { ANIMATION_IDS, DEFAULT_DIMMER_COLOR, DEFAULT_FRAME_BORDERS, DEFAULT_FRAME_WIDTH, DEFAULT_TICKER_SLOTS, WIDGET_IDS } from './schema'
 import type { SceneEventName } from './sceneEvents'
 import type { MountFn } from './stageHooks'
@@ -90,6 +91,7 @@ export type RegistryId =
     | 'ticker'
     | 'cameraShelf'
     | 'obsToggle'
+    | 'faceCam'
     | 'poolShowHits'
     | 'hitSequence'
     | 'dimmer'
@@ -146,6 +148,9 @@ export type RegistryEntry = {
     // declared reaction off per element instance (see config.ts `effectiveReactions()`); it can
     // never turn ON one the type doesn't implement.
     reactsTo: SceneEventName[]
+    // Stream Deck buttons this element offers (deckButtonsFor in config.ts collects them for the
+    // current stage); a press fires `sceneEvent`. Optional; absent = none.
+    deckButtons?: (element: Element, config: LayoutConfig) => { name: string; label: string; sceneEvent: SceneEventName }[]
     // Anchor NAMES this element type publishes (board-anchors-plan.md §3), in the order the
     // "Attach to" select (controls/elements/StashOrPassWrapSettings.tsx) should list them. Absent
     // (or empty) means "no anchors" — the select is hidden and a wrap animation targeting this
@@ -193,6 +198,8 @@ const SPORT_STYLE_BOX: Box = { x: 0, y: 300, w: 1080, h: 520 }
 // The priced stream's board slot (measured off the current cobra board on that stream): 893 wide
 // at x 93 — 7 columns of 2:1 tiles and 5 rows come out at ~342 tall.
 const SPORT_PRICED_BOX: Box = { x: 93, y: 136, w: 893, h: 342 }
+// Default face-cam window: a 4:3-ish hole near the top-right of the Ripping stage; operator moves it.
+const FACE_CAM_BOX: Box = { x: 640, y: 140, w: 400, h: 300 }
 const FULL_BOX: Box = { x: 0, y: 0, w: 1080, h: 1920 }
 const RIPBAR_BOX: Box = { x: 0, y: 0, w: 1080, h: 120 }
 const RESERVED_BOX: Box = { x: 1080 - 480, y: 0, w: 480, h: 270 }
@@ -782,6 +789,28 @@ export const REGISTRY: Record<RegistryId, RegistryEntry> = {
         // `mount` — see stageHooks.ts/controls/useStageHooks.ts for the mechanism.
         mount: mountObsToggle,
     },
+    // Host face webcam window with a timed/manual swap to a resultsThin element (obs-layout-plan.md
+    // §2.23). Runs on the layout page; the swap is driven by the `face_cam_swap` scene event.
+    faceCam: {
+        id: 'faceCam',
+        kind: 'faceCam',
+        label: 'Face camera',
+        singleton: true,
+        singletonGroup: 'faceCam',
+        defaultBox: FACE_CAM_BOX,
+        preload: [],
+        component: FaceCamElement,
+        available: true,
+        hasBox: true,
+        reactsTo: ['face_cam_swap'],
+        deckButtons: (element, config) => {
+            if (element.kind !== 'faceCam') return []
+            const target = element.swapWith ? config.elements[element.swapWith] : undefined
+            return target?.kind === 'resultsThin'
+                ? [{ name: 'swap', label: 'Face cam swap', sceneEvent: 'face_cam_swap' }]
+                : []
+        },
+    },
     // pool-show-hits-plan.md: controls-only block, draws nothing on the layout, no stage hook.
     poolShowHits: {
         id: 'poolShowHits',
@@ -960,6 +989,8 @@ export function makeElement(registryId: RegistryId): Element {
             // DEFAULT_* constants apply (CameraShelfElement.tsx), same convention as
             // `priceSign`/`text` above.
             return { kind: 'cameraShelf', placements }
+        case 'faceCam':
+            return { kind: 'faceCam', placements }
         case 'obsToggle':
             // sources left unset — the caller (controls' ElementsPanel/ObsToggleSettings) adds
             // entries after placement, same "empty until edited" convention as `text`/`imageBox`.

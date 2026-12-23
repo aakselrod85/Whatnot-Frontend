@@ -26,6 +26,7 @@ import {ResolvedBoxesProvider} from '../resolvedBoxes'
 import {AnchorsProvider} from '../anchors'
 import {LayoutObsProvider} from '../obsConnection'
 import {EventActiveProvider} from '../eventActive'
+import {SuppressProvider, useSuppressed} from '../suppressed'
 import {Stage} from './Stage'
 import {ElementFrame} from './ElementFrame'
 import {ElementErrorBoundary} from './ElementErrorBoundary'
@@ -59,6 +60,7 @@ function LayoutStageContent({config, state}: {config: LayoutConfig; state: Overl
     // given an explicit z-index below, so a negative z really does sit under everything else
     // regardless of stacking-context quirks.
     const elements = elementsForPhase(config, state.phase)
+    const suppressed = useSuppressed()
 
     // Boxless elements (§1.9) are excluded — nothing should anchor to a box that isn't real.
     // `elements` is a fresh array every render; `config`/`state.phase` are its real, stable
@@ -83,6 +85,7 @@ function LayoutStageContent({config, state}: {config: LayoutConfig; state: Overl
                     <Stage>
                         {elements.map(({key, element, box}) => {
                             if (!isEffectivelyVisible(config, state, key)) return null
+                            if (suppressed.has(key)) return null // faceCam swapped the camera in
                             const entry = REGISTRY[registryIdOf(element)]
                             const Component = entry.component
                             const effectiveBox = entry.hasBox ? box : FULL_CANVAS_BOX
@@ -267,7 +270,12 @@ function LayoutPageInner({channelId, devMode, obsOff}: {channelId: number; devMo
         () => Object.entries(config.elements).filter(([, el]) => el.kind === 'hitSequence').map(([key]) => key),
         [config]
     )
-    const obsEnabled = hitSequenceKeys.length > 0 && !obsOff
+    // Also dialled for a `faceCam` element that names an OBS source (it enables/disables it itself).
+    const faceCamNeedsObs = useMemo(
+        () => Object.values(config.elements).some((el) => el.kind === 'faceCam' && !!el.source?.trim()),
+        [config]
+    )
+    const obsEnabled = (hitSequenceKeys.length > 0 || faceCamNeedsObs) && !obsOff
 
     const effectiveState = useMemo<OverlayState>(
         () => (devPhaseOverride ? {...state, phase: devPhaseOverride, phaseData: undefined} : state),
@@ -277,11 +285,13 @@ function LayoutPageInner({channelId, devMode, obsOff}: {channelId: number; devMo
     return (
         <LayoutDataProvider channelId={channelId} config={config}>
             {/* hit-sequence-plan.md §4.5: the layout page's own obs-websocket, dialled only when the
-                config holds a `hitSequence` element and the tab was not opened with `?obs=0` (a dev
+                config holds a `hitSequence` element (or a `faceCam` with a source) and the tab was not opened with `?obs=0` (a dev
                 tab beside the real source must not double-fire OBS steps). Mounted here rather than
                 inside AnchorsProvider so the dev panel, a sibling of the stage, can read its status. */}
             <LayoutObsProvider url={config.obsBindings.layoutObsUrl || 'ws://localhost:4455'} enabled={obsEnabled}>
-                <LayoutStageContent config={config} state={effectiveState} />
+                <SuppressProvider>
+                    <LayoutStageContent config={config} state={effectiveState} />
+                </SuppressProvider>
                 {devMode && (
                     <DevPanel
                         phase={effectiveState.phase}

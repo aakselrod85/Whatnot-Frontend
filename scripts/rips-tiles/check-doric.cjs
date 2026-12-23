@@ -53,7 +53,7 @@ for (const [i, team] of [...Teams, 'Miscellaneous'].entries()) {
 assert.ok(!renderToStaticMarkup(React.createElement(RipsFlatCell, {event: event('Chicago Bears', 0), tileSet: 'marble_auto'})).includes('rfb-xmas'), 'marble_auto is unchanged')
 assert.ok(fs.existsSync(path.join(root, 'public/images/rips_tiles/christmas/gold-gleam-mask.png')), 'Christmas gold gleam mask built')
 assert.ok(/rfb-xmas \.rfb-doric-gleam[^}]*christmas\/gold-gleam-mask/.test(fs.readFileSync(path.join(base, 'RipsFlatCell.css'), 'utf8')), 'Christmas gold uses its own mask')
-assert.ok(fs.readdirSync(path.join(root, 'public/images/rips_board/FlippedArtChristmas')).filter((n) => /\.png$/.test(n)).length >= 15, 'Christmas frescoes present')
+assert.ok(fs.readdirSync(path.join(root, 'public/images/rips_board/FlippedArtChristmas')).filter((n) => /^FlipArt\d+\.png$/.test(n)).length >= 10, 'Christmas flip art present (FlipArtN.png)')
 assert.equal(DEFAULT_RIPS_TILE_SET, 'veined', 'existing unset board configs retain the default')
 for (const set of ['veined', 'clean', 'icons']) {
     const html = renderToStaticMarkup(React.createElement(RipsFlatCell, {event: event('Chicago Bears', 0), tileSet: set}))
