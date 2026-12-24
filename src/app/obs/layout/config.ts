@@ -1005,6 +1005,9 @@ function validateFaceCamKind({ key, rawEl, stages }: KindValidatorCtx): { errors
     for (const f of ['source', 'swapWith', 'borderColor', 'bgUrl'] as const) {
         if (rawEl[f] !== undefined && typeof rawEl[f] !== 'string') errors.push(`element "${key}": ${f} must be a string`)
     }
+    if (rawEl.startWith !== undefined && rawEl.startWith !== 'camera' && rawEl.startWith !== 'results') {
+        errors.push(`element "${key}": startWith must be 'camera' or 'results'`)
+    }
     for (const f of ['intervalSec', 'showSec', 'borderWidth', 'radius'] as const) {
         if (rawEl[f] !== undefined && (!isFiniteNumber(rawEl[f]) || (rawEl[f] as number) < 0)) {
             errors.push(`element "${key}": ${f} must be a finite number >= 0`)

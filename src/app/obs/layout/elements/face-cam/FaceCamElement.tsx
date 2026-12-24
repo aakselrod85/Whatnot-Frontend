@@ -30,7 +30,9 @@ export function FaceCamElement({ elementKey, element }: ElementProps) {
     const { config } = useLayoutData()
     const obs = useLayoutObs()
     const { setSuppressed } = useSuppress()
-    const [showingResults, setShowingResults] = useState(false)
+    // Read once on mount: the element mounts when a stage that places it becomes active, so this is
+    // the state that stage starts in. Editing `startWith` later does not flip a live element.
+    const [showingResults, setShowingResults] = useState(() => cam?.startWith === 'results')
 
     const swapWith = cam?.swapWith ?? ''
     const canSwap = !!cam && swapWith !== '' && config.elements[swapWith]?.kind === 'resultsThin'

@@ -187,6 +187,19 @@ export default function FaceCamSettings({ channelId, elementKey, element, config
                 </select>
             </div>
 
+            <div>
+                <label className="form-label mb-0 small">Start with</label>
+                <select
+                    className="form-select form-select-sm"
+                    style={{ width: '220px' }}
+                    value={cam.startWith === 'results' ? 'results' : 'camera'}
+                    onChange={(e) => patch({ startWith: e.target.value === 'results' ? 'results' : undefined })}
+                >
+                    <option value="camera">Face camera</option>
+                    <option value="results">Results</option>
+                </select>
+            </div>
+
             <div className="d-flex flex-wrap gap-3">
                 {numField('Interval (sec, 0 = off)', 'intervalSec', '0')}
                 {numField('Show duration (sec, 0 = switch)', 'showSec', '10')}
